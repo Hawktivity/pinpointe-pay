@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="media/groupdarts.svg">
+<title>Metropolis Darts Night, 27 November</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one dark column like a phone story; a full-bleed photo per game, the night in order. */
+:root {
+  --bg: #0F1624;          /* GroupDarts navy, a shade deeper */
+  --panel: #172236;
+  --line: #24324A;
+  --fg: #F2F5F9;
+  --muted: #A4B0C2;
+  --pink: #E0507F;        /* the three logo arcs */
+  --teal: #52B6CF;
+  --green: #3FA88D;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 720px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; display: flex; flex-direction: column; gap: 36px; }
+header { display: flex; flex-direction: column; gap: 18px; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand img { height: 34px; width: auto; display: block; }
+.brand span { font-size: 13px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.arcs { display: flex; height: 4px; border-radius: 2px; overflow: hidden; }
+.arcs i { flex: 1; } .arcs i:nth-child(1){background:var(--green)} .arcs i:nth-child(2){background:var(--teal)} .arcs i:nth-child(3){background:var(--pink)}
+.eyebrow { font-size: 13px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(44px, 11vw, 72px); line-height: 0.95; margin: 0; text-wrap: balance; }
+.lede { color: var(--muted); margin: 0; max-width: 60ch; }
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tally div { background: var(--panel); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; }
+.tally b { font-family: var(--display); font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tally small { color: var(--muted); font-size: 13px; }
+h2 { font-family: var(--display); font-size: 34px; margin: 0; line-height: 1; }
+.games { display: flex; flex-direction: column; gap: 28px; }
+.game { display: flex; flex-direction: column; gap: 12px; }
+.game-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.game-head .when { font-size: 13px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.game-head h3 { font-family: var(--display); font-size: 28px; margin: 0; line-height: 1.05; }
+.media { border-radius: 14px; overflow: hidden; background: var(--panel); }
+.media img, .media video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; max-width: 100%; }
+.media figcaption { font-size: 13px; color: var(--muted); padding: 8px 12px 10px; }
+.result { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-size: 14px; padding: 5px 11px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); }
+.chip.win { background: var(--pink); border-color: var(--pink); color: #fff; font-weight: 600; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } }
+footer { border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: var(--muted); }
+footer img { height: 26px; width: auto; align-self: flex-start; }
+footer a { color: var(--teal); }
+a:focus-visible, video:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <a href="https://groupdarts.com" aria-label="GroupDarts"><img src="media/groupdarts.svg" alt="GroupDarts"></a>
+      <span>Metropolis Epsom</span>
+    </div>
+    <div class="arcs" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="eyebrow">Friday 27 November · Lane 1</p>
+    <h1>Darts night at Metropolis</h1>
+    <p class="lede">Every group photo and winning throw from the night, in the order they happened. Tap a clip to play it. To keep a photo, press and hold it.</p>
+    <div class="tally">
+      <div><b>4</b><small>games finished</small></div>
+      <div><b>2</b><small>group photos</small></div>
+      <div><b>4</b><small>winning throws</small></div>
+    </div>
+  </header>
+
+  <section class="games" aria-label="The games">
+    <h2>The night</h2>
+
+    <article class="game">
+      <div class="game-head"><h3>301</h3><span class="when">21:04</span></div>
+      <div class="pair">
+        <figure class="media" style="margin:0"><img src="media/photo-10297.jpg" alt="Group photo after the 21:04 game of 301" loading="lazy"><figcaption>Group photo</figcaption></figure>
+        <figure class="media" style="margin:0"><video src="media/clip-2113.mp4" poster="media/clip-2113.jpg" controls playsinline preload="none"></video><figcaption>The winning throw</figcaption></figure>
+      </div>
+      <div class="result"><span class="chip win">J won</span><span class="chip">G 2nd</span></div>
+    </article>
+
+    <article class="game">
+      <div class="game-head"><h3>301</h3><span class="when">21:23</span></div>
+      <figure class="media" style="margin:0"><video src="media/clip-2127.mp4" poster="media/clip-2127.jpg" controls playsinline preload="none"></video><figcaption>The winning throw</figcaption></figure>
+      <div class="result"><span class="chip win">J won</span><span class="chip">G 2nd</span></div>
+    </article>
+
+    <article class="game">
+      <div class="game-head"><h3>301</h3><span class="when">21:28</span></div>
+      <figure class="media" style="margin:0"><video src="media/clip-2139.mp4" poster="media/clip-2139.jpg" controls playsinline preload="none"></video><figcaption>The winning throw</figcaption></figure>
+      <div class="result"><span class="chip win">G won</span><span class="chip">J 2nd</span></div>
+    </article>
+
+    <article class="game">
+      <div class="game-head"><h3>301</h3><span class="when">21:53</span></div>
+      <div class="pair">
+        <figure class="media" style="margin:0"><img src="media/photo-10710.jpg" alt="Group photo after the 21:53 game of 301" loading="lazy"><figcaption>Group photo</figcaption></figure>
+        <figure class="media" style="margin:0"><video src="media/clip-2204.mp4" poster="media/clip-2204.jpg" controls playsinline preload="none"></video><figcaption>The winning throw</figcaption></figure>
+      </div>
+      <div class="result"><span class="chip win">Molly won</span><span class="chip">Eliza 2nd</span></div>
+    </article>
+  </section>
+
+  <footer>
+    <img src="media/groupdarts.svg" alt="GroupDarts">
+    <div>Played on the GroupDarts board at Metropolis Epsom. Fancy another round? The lane is by the bar.</div>
+    <div><a href="https://groupdarts.com">groupdarts.com</a></div>
+  </footer>
+</div>
+</body>
+</html>
