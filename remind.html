@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Your free go</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   The late-evening reminder's page (29 Nov 2026; pinpointe-supabase migration 20261129100000).
+
+   After closing time a guest left their email on the board for their free first go. Next
+   morning's email ("Your 10 free minutes are waiting at ...") links here twice, with the
+   token after the #, so it never reaches a server log:
+   - remind#<token>         confirm: once the page has been ON SCREEN for two seconds it POSTs
+                            remind_confirm. A mail scanner that opens links (Outlook Safe Links
+                            and the like) never shows the page, so it proves nothing -- the same
+                            rule as the clips page. Confirming puts the offers tick they gave on
+                            the board onto the offers list.
+   - remind?stop=1#<token>  unsubscribe: asks once, then POSTs remind_unsubscribe. A button, not
+                            the GET, so a scanner can't unsubscribe anyone.
+   Neither touches their free minutes: those are given on the board. Same palette and type as
+   the other guest pages. Single dark theme, like them.
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a;
+  --ink-2: #1b1b22;
+  --ink-3: #24242c;
+  --line: #2c2c34;
+  --brick: #a8433f;
+  --brick-lit: #c0504b;
+  --go: #3e9b4f;
+  --paper: #f0f0f2;
+  --dim: #9b9ba4;
+  --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: linear-gradient(168deg, #17171d 0%, #101015 100%);
+  background-attachment: fixed;
+  color: var(--paper);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 30rem; margin: 0 auto; padding: 1.5rem 1rem calc(2.5rem + env(safe-area-inset-bottom)); }
+.brand { font-family: var(--display); letter-spacing: .12em; font-size: .85rem; color: var(--brick-lit); text-transform: uppercase; margin: 0 0 1rem; }
+h1 { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: clamp(2.1rem, 10.5vw, 3rem); line-height: 1; margin: 0 0 .8rem; overflow-wrap: anywhere; }
+.lede { color: var(--dim); margin: 0 0 1.25rem; }
+.lede b { color: var(--paper); font-weight: 600; }
+button.go {
+  display: block; width: 100%; margin: 1.5rem 0 0; font: 700 1.05rem var(--body); color: #fff;
+  background: var(--brick); border: 0; border-radius: 999px; padding: 1rem; cursor: pointer;
+}
+button.go:disabled { opacity: .55; }
+.done { display: flex; gap: .7rem; align-items: flex-start; background: var(--ink-3); border: 1px solid var(--line);
+  border-radius: 14px; padding: .9rem 1rem; margin: 0 0 1.25rem; }
+.done svg { flex: none; margin-top: .15rem; }
+.error { color: #f2a3a0; font-size: .92rem; margin: .7rem 0 0; }
+.small { color: var(--dimmer); font-size: .85rem; margin: 2rem 0 0; }
+.small a { color: var(--dim); }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="brand">GroupDarts</p>
+
+  <!-- Confirm -->
+  <section id="confirm" class="hidden">
+    <h1>Your free go is saved</h1>
+    <p class="lede" id="confirm-lede">Sign up on the board with this email address and your free minutes are yours. No code, nothing to print.</p>
+    <div id="confirm-done" class="done hidden" role="status">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#2f7a3d"></circle><path d="M6 11.5l3.2 3.2L16 8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <span><b>Email confirmed.</b> You&rsquo;re on our offers list. Unsubscribe any time from the link in our emails.</span>
+    </div>
+    <p id="confirm-off" class="lede hidden">You unsubscribed, so no offers. Your free go is still waiting at the board.</p>
+    <p class="lede"><b>Rubbish at darts? Perfect.</b></p>
+    <p class="small">Don&rsquo;t want offers? <a id="to-stop" href="#">Unsubscribe</a>. Your free minutes don&rsquo;t depend on it. We never sell your email.</p>
+  </section>
+
+  <!-- Unsubscribe -->
+  <section id="stop" class="hidden">
+    <h1>Unsubscribe?</h1>
+    <p class="lede">We&rsquo;ll take this address off our offers list. Your free go stays: just sign up on the board.</p>
+    <button class="go" id="stop-go" type="button">Unsubscribe me</button>
+    <p id="stop-error" class="error hidden" role="alert"></p>
+  </section>
+  <section id="stopped" class="hidden">
+    <h1>Done</h1>
+    <p class="lede">No more offers from us. Your free go is still waiting at the board, if you fancy it.</p>
+  </section>
+
+  <!-- A link that doesn't work -->
+  <section id="broken" class="hidden">
+    <h1>This link doesn&rsquo;t work</h1>
+    <p class="lede">It may be out of date. Your free go doesn&rsquo;t depend on it: just sign up on the board with your email.</p>
+  </section>
+</div>
+
+<script>window.PAY_MOCK_SCRIPT = 'remind-mock.js';</script>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var cfg = window.PAY_CONFIG || {};
+  var url = (cfg.supabaseUrl || '') + '/functions/v1/free-minutes';
+  var token = (window.location.hash || '').replace(/^#/, '');
+  var stopping = new URLSearchParams(window.location.search).has('stop');
+  var $ = function (id) { return document.getElementById(id); };
+  var show = function (id) {
+    ['confirm', 'stop', 'stopped', 'broken'].forEach(function (s) { $(s).classList.toggle('hidden', s !== id); });
+  };
+
+  function call(body) {
+    if (cfg.remindTransport) return cfg.remindTransport(body);
+    return fetch(url, {
+      method: 'POST',
+      headers: { apikey: cfg.anonKey, authorization: 'Bearer ' + cfg.anonKey, 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'unavailable' }; }); });
+  }
+
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) { show('broken'); return; }
+
+  $('to-stop').href = window.location.pathname + '?stop=1#' + token;
+
+  if (stopping) {
+    show('stop');
+    $('stop-go').addEventListener('click', function () {
+      $('stop-go').disabled = true;
+      $('stop-error').classList.add('hidden');
+      call({ action: 'remind_unsubscribe', token: token }).then(function (r) {
+        if (r && r.ok) { show('stopped'); return; }
+        if (r && r.error === 'not_found') { show('broken'); return; }
+        throw new Error('unavailable');
+      }).catch(function () {
+        $('stop-go').disabled = false;
+        $('stop-error').textContent = 'That didn’t work. Try again in a minute.';
+        $('stop-error').classList.remove('hidden');
+      });
+    });
+    return;
+  }
+
+  show('confirm');
+  // Two seconds actually on screen, then confirm once. A hidden tab's time doesn't count.
+  var seen = 0, last = null, sent = false;
+  function tick() {
+    var now = Date.now();
+    if (document.visibilityState === 'visible' && last !== null) seen += now - last;
+    last = document.visibilityState === 'visible' ? now : null;
+    if (seen >= 2000 && !sent) { sent = true; confirm(); return; }
+    setTimeout(tick, 250);
+  }
+  document.addEventListener('visibilitychange', function () { if (!sent) last = document.visibilityState === 'visible' ? Date.now() : null; });
+  last = document.visibilityState === 'visible' ? Date.now() : null;
+  setTimeout(tick, 250);
+
+  function confirm() {
+    call({ action: 'remind_confirm', token: token }).then(function (r) {
+      if (r && r.ok) {
+        if (r.venue && r.minutes) {
+          $('confirm-lede').textContent = 'Your ' + r.minutes + ' free minutes are waiting at ' + r.venue +
+            '. Sign up on the board with this email address and they’re yours. No code, nothing to print.';
+        }
+        $('confirm-done').classList.remove('hidden');
+      } else if (r && r.error === 'unsubscribed') {
+        $('confirm-off').classList.remove('hidden');
+      } else if (r && r.error === 'not_found') {
+        show('broken');
+      }
+      // Anything else (offline, a hiccup): the page still says the free go is saved, which is
+      // true; the address just isn't confirmed this time.
+    }).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
