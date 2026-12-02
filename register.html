@@ -225,6 +225,16 @@ button:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 }
 .notice p { margin: 0; color: var(--dim); font-size: .95rem; }
 
+/* --- challenge night (2 Dec 2026) -------------------------------------- */
+.challenge-price { font-family: var(--display); font-size: clamp(2.6rem, 14vw, 3.6rem); line-height: 1; color: var(--paper); margin: .2rem 0 .6rem; }
+.challenge-price small { font-family: var(--body); font-size: .95rem; color: var(--dim); letter-spacing: normal; }
+.challenge-rules { margin: 0 0 1.2rem; padding-left: 1.1rem; color: var(--dim); font-size: .95rem; }
+.challenge-rules li { margin: .2rem 0; }
+.challenge-rules b { color: var(--paper); font-weight: 600; }
+.queue-big { font-family: var(--display); font-size: clamp(3.4rem, 20vw, 5.4rem); line-height: 1; margin: .3rem 0 .4rem; color: var(--go); }
+.queue-big.wait { color: var(--warn); }
+#challenge-again { margin-top: 1.2rem; }
+
 .done-mark {
   font-family: var(--display);
   font-size: clamp(3rem, 18vw, 5rem);
@@ -672,6 +682,46 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     <p class="privacy">You can close this page.</p>
   </section>
 
+  <!-- 3b. challenge night (2 Dec 2026): pay to challenge the champion, then wait your turn -->
+  <section id="screen-challenge" hidden>
+    <div id="challenge-buy">
+      <h1>Challenge the champion</h1>
+      <p class="challenge-price"><span id="challenge-price"></span> <small>a game, by card</small></p>
+      <ul class="challenge-rules">
+        <li>Winner stays on. Beat the champion and you play the next game free.</li>
+        <li>One quick game of <b>Zero Hour</b>: get to exactly zero, or closest after 7 rounds.</li>
+        <li>Longest winning streak tonight wins <b>a free hour of darts</b>.</li>
+        <li>No game before last call for challenges? Your money comes back automatically.</li>
+      </ul>
+      <div id="challenge-notice-slot"></div>
+      <form id="challenge-form" novalidate>
+        <div class="field">
+          <label for="ch-firstName">First name</label>
+          <input id="ch-firstName" type="text" autocomplete="given-name" maxlength="40" required>
+        </div>
+        <div class="field">
+          <label for="ch-email">Email <span class="opt">optional, for your clips</span></label>
+          <input id="ch-email" type="email" autocomplete="email" inputmode="email" maxlength="254">
+        </div>
+        <div class="field">
+          <label class="tick">
+            <input id="ch-adult" type="checkbox">
+            <span>I&rsquo;m 18 or over and I&rsquo;ll play by the house rules.</span>
+          </label>
+        </div>
+        <button id="challenge-go" type="submit">Challenge</button>
+      </form>
+    </div>
+
+    <div id="challenge-wait" hidden>
+      <h1 id="challenge-wait-heading">You&rsquo;re in the queue</h1>
+      <p class="queue-big wait" id="challenge-wait-big"></p>
+      <p class="lede" id="challenge-wait-body"></p>
+      <button type="button" id="challenge-again" hidden>Challenge again</button>
+      <p class="privacy">Keep this page open, or scan the board&rsquo;s code again to see where you are.</p>
+    </div>
+  </section>
+
   <!-- 4. no good -------------------------------------------------------- -->
   <section id="screen-error" hidden>
     <h1 id="error-heading">That didn't work</h1>
@@ -815,7 +865,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   function el(id) { return document.getElementById(id); }
 
   function show(name) {
-    ['loading', 'form', 'done', 'error'].forEach(function (s) {
+    ['loading', 'form', 'done', 'challenge', 'error'].forEach(function (s) {
       el('screen-' + s).hidden = (s !== name);
     });
   }
@@ -855,6 +905,219 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     });
   }
 
+  // --- challenge night (2 Dec 2026) ---------------------------------------------------
+  // Winner stays on. The champion plays free; a challenger pays the event's price here, by card,
+  // and joins the queue the board works through. The price shown comes from describe (the event
+  // row), and challenge-checkout charges the event's price whatever the page shows. One `attempt`
+  // per challenge, kept for this event on this phone, so coming back from Stripe (or a reload)
+  // finds the same entry instead of buying another.
+  var CHALLENGE_PREFIX = 'hawktivity.challenge.';
+  var challengeEvent = null;
+  var challengeTimer = null;
+
+  function challengeUrl() {
+    return cfg.challengeUrl ||
+      (cfg.registerUrl ? cfg.registerUrl.replace(/register-player$/, 'challenge-checkout') : '');
+  }
+
+  function challengePost(body) {
+    if (cfg.challengeTransport) { return cfg.challengeTransport(body); }
+    return fetch(challengeUrl(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + cfg.anonKey,
+        'apikey': cfg.anonKey
+      },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (data) { return { status: r.status, data: data }; });
+    });
+  }
+
+  function newAttempt() {
+    var bytes = new Uint8Array(12);
+    window.crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+
+  function challengeKey(ev) { return CHALLENGE_PREFIX + ev.id; }
+
+  function savedChallenge(ev) {
+    try { return JSON.parse(window.localStorage.getItem(challengeKey(ev)) || 'null'); } catch (e) { return null; }
+  }
+
+  function keepChallenge(ev, value) {
+    try {
+      if (value) { window.localStorage.setItem(challengeKey(ev), JSON.stringify(value)); }
+      else { window.localStorage.removeItem(challengeKey(ev)); }
+    } catch (e) { /* the URL still carries the attempt back from Stripe */ }
+  }
+
+  function priceText(minor, currency) {
+    var symbol = (currency || 'GBP').toUpperCase() === 'GBP' ? '£' : (currency + ' ');
+    return symbol + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
+  }
+
+  function startChallenge(ev) {
+    challengeEvent = ev;
+    var price = priceText(ev.challenge.priceMinor, ev.challenge.currency);
+    el('challenge-price').textContent = price;
+    el('challenge-go').textContent = 'Challenge — ' + price;
+    document.title = 'Challenge the champion';
+
+    // Whoever this phone was at this event before.
+    var saved = savedForEvent(ev);
+    if (saved) {
+      el('ch-firstName').value = saved.firstName || '';
+      el('ch-email').value = saved.email || '';
+      el('ch-adult').checked = saved.adultConfirmed === true;
+    }
+
+    show('challenge');
+
+    // Back from Stripe (or a reload): the attempt in the URL, or the one this phone kept.
+    var fromUrl = params.get('challenge');
+    var attempt = fromUrl || (savedChallenge(ev) || {}).attempt;
+    if (attempt) {
+      if (fromUrl && !params.get('paid')) {
+        // Came back from Stripe without paying: nothing was bought. Offer the button again.
+        keepChallenge(ev, null);
+        notice('challenge-notice-slot', 'Not paid', 'Nothing was charged. Tap Challenge to try again.');
+        showBuy();
+        return;
+      }
+      keepChallenge(ev, { attempt: attempt });
+      showWaiting(attempt);
+      return;
+    }
+    showBuy();
+  }
+
+  function showBuy() {
+    if (challengeTimer) { window.clearInterval(challengeTimer); challengeTimer = null; }
+    el('challenge-buy').hidden = false;
+    el('challenge-wait').hidden = true;
+    if (!el('ch-firstName').value) { el('ch-firstName').focus(); }
+  }
+
+  el('challenge-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy || !challengeEvent) { return; }
+    var firstName = el('ch-firstName').value.trim();
+    var email = el('ch-email').value.trim();
+    if (!firstName) {
+      notice('challenge-notice-slot', 'Your name, please', 'The board shows it when it’s your go.');
+      el('ch-firstName').focus();
+      return;
+    }
+    if (!el('ch-adult').checked) {
+      notice('challenge-notice-slot', 'Over 18s only', 'Challenge nights are for adults. Tick the box to carry on.');
+      return;
+    }
+    busy = true;
+    el('challenge-go').disabled = true;
+    var attempt = newAttempt();
+    keepChallenge(challengeEvent, { attempt: attempt });
+    // Remembered for the night, so the next challenge is quicker.
+    saveForEvent(challengeEvent, { firstName: firstName, email: email });
+
+    challengePost({ action: 'checkout', code: code, attempt: attempt, firstName: firstName, email: email, adult: true })
+      .then(function (res) {
+        var data = res.data || {};
+        if (data.ok && data.url) { window.location.href = data.url; return; }
+        if (data.ok && data.paid) { showWaiting(attempt); return; }
+        keepChallenge(challengeEvent, null);
+        notice('challenge-notice-slot',
+          data.reason === 'last_call' ? 'Last call' : data.reason === 'queue_full' ? 'Queue full' : 'That didn’t work',
+          data.message || 'Ask a member of staff.');
+      })
+      .catch(function () {
+        keepChallenge(challengeEvent, null);
+        notice('challenge-notice-slot', 'No connection', 'Your phone could not reach us. Try again in a moment.');
+      })
+      .then(function () { busy = false; el('challenge-go').disabled = false; });
+  });
+
+  el('challenge-again').addEventListener('click', function () {
+    keepChallenge(challengeEvent, null);
+    el('challenge-notice-slot').replaceChildren();
+    showBuy();
+  });
+
+  /** The queue as the server sees it now, asked every 8 seconds while this page is open. */
+  function showWaiting(attempt) {
+    el('challenge-buy').hidden = true;
+    el('challenge-wait').hidden = false;
+    el('challenge-again').hidden = true;
+    el('challenge-wait-heading').textContent = 'Checking your payment…';
+    el('challenge-wait-big').textContent = '';
+    el('challenge-wait-body').textContent = '';
+    if (challengeTimer) { window.clearInterval(challengeTimer); }
+    var ask = function () {
+      challengePost({ action: 'status', code: code, attempt: attempt, eventId: challengeEvent.id })
+        .then(function (res) { renderPosition(res.data || {}); })
+        .catch(function () { /* the next tick tries again */ });
+    };
+    ask();
+    challengeTimer = window.setInterval(ask, 8000);
+  }
+
+  function renderPosition(data) {
+    var heading = el('challenge-wait-heading');
+    var big = el('challenge-wait-big');
+    var text = el('challenge-wait-body');
+    var finished = false;
+    big.className = 'queue-big';
+    big.textContent = '';
+    if (!data.ok) {
+      heading.textContent = 'We can’t find that challenge';
+      text.textContent = 'If you paid, ask a member of staff. Your money comes back automatically if you never get a game.';
+      finished = true;
+    } else if (data.status === 'pending') {
+      heading.textContent = 'Waiting for your payment';
+      text.textContent = 'This usually takes a few seconds.';
+    } else if (data.status === 'queued' && data.ahead > 0) {
+      heading.textContent = 'You’re in the queue, ' + data.firstName;
+      big.className = 'queue-big wait';
+      big.textContent = data.ahead === 1 ? '1 ahead' : data.ahead + ' ahead';
+      text.textContent = 'About ' + (data.ahead * 6) + ' minutes. Stay close to the board: miss your call and you go to the back, once.';
+    } else if (data.status === 'queued' || data.status === 'called') {
+      heading.textContent = data.status === 'called' ? 'Your go, ' + data.firstName + '!' : 'You’re next, ' + data.firstName;
+      big.textContent = data.status === 'called' ? 'GO!' : 'NEXT';
+      text.textContent = data.status === 'called' ? 'Head to the board now.' : 'Get ready: you’re on after this game.';
+    } else if (data.status === 'playing') {
+      heading.textContent = 'Game on, ' + data.firstName;
+      big.textContent = 'GOOD LUCK';
+    } else if (data.status === 'won') {
+      heading.textContent = 'You beat the champion!';
+      big.textContent = 'WIN';
+      text.textContent = 'You’re the champion now. Stay on the board: your games are free while you keep winning.';
+      finished = true;
+    } else if (data.status === 'lost') {
+      heading.textContent = 'Good game, ' + data.firstName;
+      big.className = 'queue-big wait';
+      big.textContent = 'NEXT TIME';
+      text.textContent = 'The champion held on. Fancy another go?';
+      finished = true;
+    } else if (data.status === 'refund_due' || data.status === 'removed' || data.status === 'refunded') {
+      heading.textContent = data.status === 'removed' ? 'You missed your go' : 'No game this time';
+      big.className = 'queue-big wait';
+      big.textContent = priceText(data.amountMinor, data.currency) + ' back';
+      text.textContent = data.status === 'refunded'
+        ? 'We’ve refunded your card. It can take a few days to show.'
+        : 'We’re refunding your card automatically. It can take a few days to show.';
+      finished = true;
+    } else {
+      heading.textContent = 'This challenge has ended';
+      finished = true;
+    }
+    if (finished) {
+      if (challengeTimer) { window.clearInterval(challengeTimer); challengeTimer = null; }
+      el('challenge-again').hidden = data.status === 'won';
+    }
+  }
+
   // --- on load: ask whose board this is, before showing anybody a form --------
   if (!code) {
     fail('This link is incomplete', 'Scan the code on the board again.');
@@ -890,6 +1153,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 
     // This board holds an under-18's photo until a parent says it can be kept (27 Nov 2026).
     minorPhotoAsked = data.minorPhoto === true;
+
+    // A challenge night (2 Dec 2026): the only thing to do here is pay for a challenge.
+    if (data.event && data.event.challenge) { startChallenge(data.event); return; }
 
     if (data.event && data.event.clientName) { applyEventMode(data.event); }
     else if (data.freeMinutes && data.freeMinutes.perEmail > 0) { applyFreeMinutes(data.freeMinutes); }
