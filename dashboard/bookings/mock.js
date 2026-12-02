@@ -35,10 +35,11 @@
     var v = venues.filter(function (x) { return x.locationId === loc; })[0];
     var b = { id: 'mock-' + (++seq), locationId: loc, clientName: name, startsAt: s, endsAt: e, boardFrom: cut, publicLastEndAt: cut,
       priceMinor: Math.round(v.hourMinor * (Date.parse(e) - Date.parse(s)) / 3600000), currency: 'GBP', collectedBy: 'venue',
+      priceSuggestedMinor: Math.round(v.hourMinor * (Date.parse(e) - Date.parse(s)) / 3600000),
       notes: null, createdBy: 'ruth@metropolis.example', createdAt: new Date().toISOString(), updatedBy: null, updatedAt: null,
       cancelledAt: null, cancelledBy: null, onPage: true, started: false, darts: true };
     for (var k in extra || {}) b[k] = extra[k];
-    if (!b.darts) { b.boardFrom = null; b.publicLastEndAt = null; b.priceMinor = null; b.currency = null; b.collectedBy = null; }
+    if (!b.darts) { b.boardFrom = null; b.publicLastEndAt = null; b.priceMinor = null; b.priceSuggestedMinor = null; b.currency = null; b.collectedBy = null; }
     b.version = b.updatedAt || b.createdAt;
     return b;
   }
@@ -96,10 +97,12 @@
     })[0];
     if (clash) return err('23P01', 'That overlaps "' + clash.clientName + '" (' + hm(clash.startsAt) + ' to ' + hm(clash.endsAt) + ').' +
       (darts && clash.darts ? ' The board needs ' + GAP + ' minutes between them.' : ''));
-    var price = !darts ? null : admin() && a.p_price_minor != null ? a.p_price_minor : Math.round(v.hourMinor * (e - s) / 3600000);
+    var suggested = Math.round(v.hourMinor * (e - s) / 3600000);
+    if (darts && a.p_price_minor != null && (a.p_price_minor < 0 || a.p_price_minor > 1000000)) return err('22023', 'That price looks wrong: put in the pounds the party paid for the darts');
+    var price = !darts ? null : a.p_price_minor != null ? a.p_price_minor : suggested;
     var fields = { clientName: name, startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString(), darts: darts,
       boardFrom: darts ? new Date(cut).toISOString() : null, publicLastEndAt: darts ? new Date(cut).toISOString() : null,
-      priceMinor: price, currency: darts ? 'GBP' : null, collectedBy: darts ? 'venue' : null, notes: a.p_notes || null };
+      priceMinor: price, priceSuggestedMinor: darts ? suggested : null, currency: darts ? 'GBP' : null, collectedBy: darts ? 'venue' : null, notes: a.p_notes || null };
     var saved;
     if (old) {
       for (var k in fields) old[k] = fields[k];
