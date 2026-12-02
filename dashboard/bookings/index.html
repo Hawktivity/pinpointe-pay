@@ -16,8 +16,9 @@
    function. Walk-ins can't play during the booking; the function plays free.
 
    Every booking says whether darts were booked (20261202160000). Without darts
-   the time is only blocked out here (and in Slack): it is a room booking the
-   board never reads, so anyone at the board pays for games as normal.
+   it is a room booking the board never reads: paid games must end by its start
+   (through the venue's closing time, Richard: "yes, block games"), and from
+   then on the party and anyone else pay at the board as normal.
 
    A booking is a private event (pinpointe-supabase 20261125100000), which the
    board already understands: paid games stop 10 minutes before, then the board
@@ -213,7 +214,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       <div class="eyebrow"><span id="venue-name">Venues only</span><span class="envtag" data-envtag hidden></span></div>
       <h1>Book the board</h1>
       <p><b>Darts included:</b> walk-ins can’t play. From <span class="gap-words">10 minutes</span> before your start the board welcomes your party by name, and darts are free for them until the end.</p>
-      <p><b>Venue booked, no darts:</b> block the time out here so nobody double-books. The board stays on normal paid games.</p>
+      <p><b>Venue booked, no darts:</b> block the time out here. Nobody can start a game that runs into it, and from your start your party pays at the board as normal.</p>
     </div>
 
     <div class="seg" id="venue-seg" role="group" aria-label="Venue" hidden></div>
@@ -531,10 +532,11 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       var note = document.createElement('small');
       note.textContent = lengthWords(mins) + ' · nothing to collect for darts';
       $('s-price').appendChild(note);
-      $('s-board-when').textContent = 'The whole time the board shows';
+      $('s-board-when').textContent = 'From ' + hm(t.start, tz()) + ' the board shows';
       $('s-board-name').textContent = 'Normal paid games';
-      $('s-board-line').textContent = 'Anyone can pay and play, your party too';
-      $('s-text').textContent = 'The time is blocked out on this page so nobody books darts over it. The board isn’t told about it.';
+      $('s-board-line').textContent = 'Your party pays at the board, like anyone';
+      $('s-text').textContent = 'Paid games must finish by ' + hm(t.start, tz()) + ', so nobody can start a game that runs into your booking. ' +
+        'In the last half hour before, the board says darts have finished for tonight; it opens again at ' + hm(t.start, tz()) + '.';
       $('summary').hidden = false;
       return;
     }
@@ -623,7 +625,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       stopEdit();
       render();
       var wasDarts = !!editing && editing.darts !== false;
-      toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Time blocked out. The board stays on normal paid games.')
+      toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Booked. Paid games stop at ' + hm(t.start, tz()) + ', then the board is on normal paid games.')
         : editing ? 'Booking changed. The board picks it up within a few minutes.' : 'Booked. The board picks it up within a few minutes.');
     }, function () { $('save').disabled = false; formError('Can’t reach the server. Nothing was saved; try again.'); });
   });
@@ -673,7 +675,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     top.appendChild(date); top.appendChild(chip);
     var name = document.createElement('span'); name.className = 'name'; name.textContent = b.clientName;
     var meta = document.createElement('div'); meta.className = 'meta';
-    var lines = [b.darts === false ? 'No darts · the board stays on paid games'
+    var lines = [b.darts === false ? 'No darts · paid games stop at ' + hm(s, zone) + ', then normal paid games'
       : 'Darts included · ' + money(b.priceMinor) + (b.priceMinor ? ' (venue collects)' : '') + ' · board switches at ' + hm(from, zone)];
     if (b.createdBy) lines.push('Booked by ' + b.createdBy + (b.updatedBy ? ', last changed by ' + b.updatedBy : ''));
     if (b.cancelledBy) lines.push('Cancelled by ' + b.cancelledBy);

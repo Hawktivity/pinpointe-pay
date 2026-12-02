@@ -85,8 +85,8 @@
     if (s <= Date.now()) return err('22023', 'That start time has passed');
     if (darts && e - cut > 12 * 3600000) return err('22023', 'A booking with darts can be at most 11 h 50 min long');
     if (!darts && e - s > 12 * 3600000) return err('22023', 'A booking can be at most 12 hours long');
-    if (darts && paidUntil[loc] && paidUntil[loc] > cut) {
-      var later = Math.ceil((paidUntil[loc] + GAP * 60000) / 300000) * 300000;
+    if (paidUntil[loc] && paidUntil[loc] > cut) {
+      var later = Math.ceil((paidUntil[loc] + (darts ? GAP : 0) * 60000) / 300000) * 300000;
       return err('22023', 'A group has paid to play until ' + hm(paidUntil[loc]) + '. Start the booking at ' + hm(later) + ' or later.');
     }
     var clash = bookings.filter(function (b) {
