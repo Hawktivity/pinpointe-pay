@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Darts codes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500;600&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   Got a Code? (Dec 2026): the codes a group can type on the board's screen, for the team.
+
+   Richard: "make it easy for us to add and remove staff codes from our dashboard". So:
+   - staff codes (SAM7: 20% off a group's first paid game, £2 to Sam for each one), by venue,
+     with this month's groups and what each person is owed, a New number (retire and replace,
+     for misuse) and a Remove (they left), and a one-line Add;
+   - leaflet codes (EPSOM: 20% off, no reward), with Add and Remove;
+   - package codes (a voucher batch a venue sells with food), a statement per venue per month
+     of codes used and our share, and Add batch (the codes themselves go on that venue's
+     /dashboard/vouchers/ page, like the free-darts vouchers);
+   - a month picker, each venue's total owed to staff for the landlord's payroll, and the
+     month as CSV.
+
+   Signed in with Google, sharing the sessions dashboard's login. Everything goes through the
+   database functions dashboard_codes, codes_add_staff, codes_retire, codes_add_leaflet and
+   codes_add_package_batch (pinpointe-supabase, feat/got-a-code), which answer only
+   dashboard_viewer_ok() accounts. Nothing on this page is a security boundary.
+
+   Same palette as the other dashboard pages; single dark theme on purpose.
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a;
+  --ink-2: #1b1b22;
+  --ink-3: #24242c;
+  --line: #2c2c34;
+  --brick: #a8433f;
+  --brick-lit: #c0504b;
+  --go: #3e9b4f;
+  --warn: #d08a2c;
+  --paper: #f0f0f2;
+  --dim: #9b9ba4;
+  --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background-color: var(--ink);
+  background-image: linear-gradient(168deg, #17171d 0%, #101015 100%);
+  background-attachment: fixed;
+  color: var(--paper);
+  font-family: var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+.shell {
+  max-width: 760px; margin: 0 auto;
+  padding: 22px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px));
+}
+.view { display: flex; flex-direction: column; gap: 26px; }
+.center { text-align: center; color: var(--dim); padding-top: 18vh; font-size: 14px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--paper); outline-offset: 2px;
+}
+p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--dim); max-width: 62ch; }
+b { color: var(--paper); font-weight: 600; }
+.eyebrow {
+  font: 600 11px/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dimmer);
+  display: flex; align-items: center; gap: 10px;
+}
+.envtag {
+  font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  background: var(--warn); color: #111; padding: 4px 6px; border-radius: 4px;
+}
+h1 { font: 400 40px/1.02 var(--display); text-transform: uppercase; margin: 0; letter-spacing: .01em; }
+h2 {
+  font: 600 11px/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin: 0;
+}
+h3 { font: 600 16px/1.3 var(--body); margin: 0; color: var(--paper); }
+.head { display: flex; flex-direction: column; gap: 10px; }
+.gate { max-width: 440px; margin: 10vh auto 0; }
+.top-links { display: flex; gap: 6px 18px; flex-wrap: wrap; }
+
+.primary {
+  width: 100%; min-height: 52px; border: 0; border-radius: 12px;
+  background: var(--brick); color: #fff; font: 600 15px/1.2 var(--body); letter-spacing: .03em;
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px; padding: 0 16px;
+}
+.primary:hover { background: var(--brick-lit); }
+.primary:disabled { opacity: .55; cursor: default; }
+.primary svg { width: 20px; height: 20px; background: #fff; border-radius: 50%; padding: 2px; }
+.ghost {
+  min-height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink-2);
+  color: var(--paper); font: 600 14px/1 var(--body); padding: 0 16px;
+}
+.ghost:hover { background: var(--ink-3); }
+.ghost:disabled { opacity: .5; cursor: default; }
+.link {
+  background: none; border: 0; padding: 6px 0;
+  font: 500 13px/1 var(--body); color: var(--dim);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dimmer);
+}
+.link:hover { color: var(--paper); }
+.small {
+  min-height: 40px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 9px;
+  padding: 0 14px; font: 600 13px/1 var(--body); color: var(--paper);
+}
+.small:hover { border-color: var(--dimmer); }
+.small:disabled { opacity: .5; cursor: default; }
+.small.danger { color: #f0a29e; }
+.small.go { background: var(--brick); border-color: var(--brick); color: #fff; }
+.error { color: #f0a29e; font-weight: 500; }
+.hint { font-size: 12.5px; color: var(--dimmer); }
+.hint a { color: var(--dim); }
+
+.card {
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+}
+.card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 12px; flex-wrap: wrap; }
+.chip {
+  font: 600 10px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+  border-radius: 999px; padding: 5px 9px; border: 1px solid var(--line); color: var(--dim);
+}
+.chip.owed { background: #2e2615; border-color: #5c4a22; color: #f0cf8e; }
+
+/* ---- month ------------------------------------------------------------ */
+.monthbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.month {
+  display: flex; align-items: center; gap: 4px;
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: 4px;
+}
+.month button {
+  width: 44px; height: 44px; border: 0; border-radius: 9px; background: none; color: var(--paper);
+  font: 500 22px/1 var(--body);
+}
+.month button:hover:not(:disabled) { background: var(--ink-3); }
+.month button:disabled { color: var(--line); cursor: default; }
+.month .label { min-width: 150px; text-align: center; font: 600 15px/1 var(--body); }
+.monthbar .ghost { margin-left: auto; }
+@media (max-width: 520px) {
+  .monthbar .month { flex: 1 1 100%; justify-content: space-between; }
+  .monthbar .ghost { margin-left: 0; flex: 1 1 100%; }
+}
+
+/* ---- the payroll total ------------------------------------------------ */
+.owed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.owed-list li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 12px 0; border-top: 1px solid var(--line);
+}
+.owed-list li:first-child { border-top: 0; padding-top: 0; }
+.owed-list .who { font: 600 14px/1.3 var(--body); }
+.owed-list .who small { display: block; font: 500 12px/1.4 var(--body); color: var(--dimmer); margin-top: 2px; }
+.owed-list .sum { font: 400 30px/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+/* ---- a code, big enough to read out ------------------------------------ */
+.codes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.codes > li {
+  padding: 16px 0; border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center;
+}
+.codes > li:first-child { border-top: 0; padding-top: 4px; }
+.big {
+  font: 400 40px/1 var(--display); letter-spacing: .04em; color: #fff;
+  overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.who-line { font: 600 14px/1.35 var(--body); color: var(--paper); margin-top: 6px; }
+.who-line small { font: 500 12px/1.4 var(--body); color: var(--dimmer); }
+.facts { grid-column: 1 / -1; font-size: 13px; color: var(--dim); display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.facts b { font-variant-numeric: tabular-nums; }
+.facts .total { color: var(--dimmer); }
+.facts .total b { color: var(--dim); font-weight: 600; }
+.owe { text-align: right; }
+.owe .sum { font: 400 26px/1 var(--display); font-variant-numeric: tabular-nums; }
+.owe small { display: block; font: 600 10px/1.2 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--dimmer); margin-top: 4px; }
+.actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.confirm {
+  grid-column: 1 / -1; border: 1px solid #5c4a22; background: #221d14; border-radius: 12px;
+  padding: 14px; display: flex; flex-direction: column; gap: 12px;
+}
+.confirm p { color: #ead7b2; }
+.confirm .actions { grid-column: auto; }
+.empty { color: var(--dimmer); font-size: 13px; }
+
+/* ---- a code that has just been made ----------------------------------- */
+.made {
+  border: 1px solid #2f5a39; background: #18241b; border-radius: 12px; padding: 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.made .big { font-size: 56px; color: #fff; }
+.made p { color: #bfe6c6; }
+.made .actions { grid-column: auto; }
+
+/* ---- forms ------------------------------------------------------------ */
+form.add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+form.add .wide { grid-column: 1 / -1; }
+form.add label { display: flex; flex-direction: column; gap: 6px; font: 600 12px/1.2 var(--body); color: var(--dim); min-width: 0; }
+form.add input[type=text], form.add input[type=number], form.add select {
+  width: 100%; min-height: 48px; padding: 0 12px; background: var(--ink); border: 1px solid var(--line);
+  border-radius: 10px; color: var(--paper); font: 500 16px/1 var(--body);
+}
+form.add input.upper { text-transform: uppercase; letter-spacing: .06em; }
+form.add fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; }
+form.add legend { font: 600 12px/1.2 var(--body); color: var(--dim); padding: 0; margin-bottom: 8px; }
+form.add fieldset label { flex-direction: row; align-items: center; gap: 8px; font: 500 14px/1.3 var(--body); color: var(--paper); min-height: 40px; }
+form.add fieldset input { width: 20px; height: 20px; accent-color: var(--brick); }
+@media (max-width: 480px) { form.add { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- package statement ------------------------------------------------ */
+.statement { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.statement th {
+  text-align: left; font: 600 10.5px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--dimmer); padding: 0 8px 8px 0; border-bottom: 1px solid var(--line);
+}
+.statement td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: var(--paper); }
+.statement td small { display: block; color: var(--dimmer); font-size: 12px; margin-top: 2px; }
+.statement .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.statement tfoot td { border-bottom: 0; font-weight: 600; }
+.table-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
+
+/* ---- retired codes ----------------------------------------------------- */
+details.history { border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); }
+details.history > summary {
+  list-style: none; cursor: pointer; padding: 16px 18px;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font: 600 11px/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dim);
+}
+details.history > summary::-webkit-details-marker { display: none; }
+details.history > summary::after { content: "+"; font: 400 20px/1 var(--body); color: var(--dimmer); }
+details.history[open] > summary::after { content: "–"; }
+.hist { list-style: none; margin: 0; padding: 0 18px 12px; display: flex; flex-direction: column; }
+.hist li { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 13px; color: var(--dim); }
+.hist .c { font: 400 20px/1 var(--display); letter-spacing: .04em; color: var(--dimmer); text-decoration: line-through; text-decoration-thickness: 2px; }
+.hist .to { color: var(--paper); font-weight: 600; }
+
+/* ---- footer ----------------------------------------------------------- */
+footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.status { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dimmer); }
+.status.ok .dot { background: var(--go); }
+.status.bad .dot { background: var(--warn); }
+.status.bad { color: var(--warn); }
+.foot-actions { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+.signed-in { font-size: 12px; color: var(--dimmer); overflow-wrap: anywhere; }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: min(460px, calc(100% - 32px));
+  background: var(--paper); color: var(--ink); border-radius: 12px;
+  padding: 14px 16px; font: 500 14px/1.4 var(--body);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45); z-index: 10;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+}
+</style>
+</head>
+<body>
+<main class="shell">
+
+  <div id="loading" class="center">Loading&hellip;</div>
+
+  <!-- Signed out --------------------------------------------------------- -->
+  <section class="view gate" id="signin" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts</div>
+      <h1>Darts codes</h1>
+      <p>Staff codes, leaflet codes and package codes. Sign in with your Google account.</p>
+    </div>
+    <button id="signin-btn" class="primary" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+      Sign in with Google
+    </button>
+    <p id="signin-error" class="error" role="alert" hidden></p>
+    <p id="signin-note" hidden>This browser is blocking website data for this page, so it will ask you to sign in each time you open it.</p>
+  </section>
+
+  <!-- Signed in, not a dashboard viewer ----------------------------------- -->
+  <section class="view gate" id="denied" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts</div>
+      <h1>Not for this account</h1>
+      <p><b id="denied-email">This account</b> can’t see or change codes. Use your Hawktivity Google account, or ask Richard to add this one to the dashboard.</p>
+    </div>
+    <button id="denied-switch" class="primary" type="button">Use another Google account</button>
+    <div class="foot-actions">
+      <a class="link" href="../">Sessions dashboard</a>
+      <button id="denied-out" class="link" type="button">Sign out</button>
+    </div>
+  </section>
+
+  <!-- The codes ------------------------------------------------------------ -->
+  <section class="view" id="app" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts · Team <span id="envtag" class="envtag" hidden></span></div>
+      <h1>Darts codes</h1>
+      <p>A group types a code on the board’s screen before they pay. A staff or leaflet code takes 20% off their
+        first paid game, once per email; each one on a staff code earns that person £2.</p>
+      <div class="top-links">
+        <a class="link" id="dash-link" href="../">Sessions dashboard</a>
+        <a class="link" id="vouchers-link" href="../vouchers/">Voucher page</a>
+        <a class="link" id="prices-link" href="../prices/" hidden>Prices</a>
+      </div>
+    </div>
+
+    <div class="monthbar">
+      <div class="month" role="group" aria-label="Month">
+        <button type="button" id="month-prev" aria-label="Previous month">‹</button>
+        <span class="label" id="month-label" aria-live="polite">—</span>
+        <button type="button" id="month-next" aria-label="Next month">›</button>
+      </div>
+      <button class="ghost" id="csv" type="button">Download the month (CSV)</button>
+    </div>
+
+    <p class="error" id="load-error" role="alert" hidden></p>
+
+    <!-- Each venue's total owed to its staff this month: what goes on the landlord's payroll. -->
+    <section class="card" id="owed-card">
+      <div class="card-top"><h2 id="owed-title">Owed to staff</h2></div>
+      <ul class="owed-list" id="owed-list"></ul>
+      <p class="hint">£2 for every group’s first paid game on their code. The pub pays it with wages.</p>
+    </section>
+
+    <!-- Staff codes ------------------------------------------------------ -->
+    <section class="view" style="gap:14px" aria-labelledby="staff-h">
+      <h2 id="staff-h">Staff codes</h2>
+
+      <section class="card" id="add-staff-card">
+        <h3>Add a staff member</h3>
+        <form class="add" id="add-staff" autocomplete="off" novalidate>
+          <label>First name
+            <input type="text" id="staff-name" maxlength="30" autocapitalize="words" spellcheck="false" placeholder="Sam">
+          </label>
+          <label>Venue
+            <select id="staff-venue"></select>
+          </label>
+          <p class="error wide" id="staff-error" role="alert" hidden></p>
+          <button class="primary wide" id="staff-add" type="submit">Make their code</button>
+        </form>
+        <div class="made" id="staff-made" hidden aria-live="polite"></div>
+      </section>
+
+      <div class="view" style="gap:14px" id="staff-venues"></div>
+    </section>
+
+    <!-- Leaflet codes ---------------------------------------------------- -->
+    <section class="view" style="gap:14px" aria-labelledby="leaflet-h">
+      <h2 id="leaflet-h">Leaflet codes</h2>
+      <section class="card">
+        <ul class="codes" id="leaflets"></ul>
+        <p class="empty" id="leaflets-empty" hidden>No leaflet codes yet.</p>
+        <div><button class="small" id="leaflet-open" type="button">+ Add a leaflet code</button></div>
+        <form class="add" id="add-leaflet" autocomplete="off" novalidate hidden>
+          <label>Code
+            <input type="text" class="upper" id="leaflet-code" maxlength="12" autocapitalize="characters" spellcheck="false" placeholder="EPSOM">
+          </label>
+          <label>Percent off
+            <input type="number" id="leaflet-pct" min="1" max="99" step="1" value="20" inputmode="numeric">
+          </label>
+          <label class="wide">What it’s for
+            <input type="text" id="leaflet-label" maxlength="60" placeholder="Epsom leaflet, December">
+          </label>
+          <fieldset class="wide" id="leaflet-venues"><legend>Works at</legend></fieldset>
+          <p class="hint wide">Letters and numbers only, up to 12. Once per email, on a group’s first paid game, like a staff code. Nobody earns £2 on it.</p>
+          <p class="error wide" id="leaflet-error" role="alert" hidden></p>
+          <button class="primary" id="leaflet-add" type="submit">Add leaflet code</button>
+          <button class="ghost" id="leaflet-cancel" type="button">Cancel</button>
+        </form>
+      </section>
+    </section>
+
+    <!-- Package codes ---------------------------------------------------- -->
+    <section class="view" style="gap:14px" aria-labelledby="package-h">
+      <h2 id="package-h">Package codes</h2>
+      <p>One-time codes a venue sells as part of a package (Darts &amp; Dinner). The venue takes the money; we’re owed our share for every code used.</p>
+      <div class="view" style="gap:14px" id="packages"></div>
+      <section class="card">
+        <div><button class="small" id="package-open" type="button">+ Add a package batch</button></div>
+        <form class="add" id="add-package" autocomplete="off" novalidate hidden>
+          <label>Venue
+            <select id="package-venue"></select>
+          </label>
+          <label>Package name
+            <input type="text" id="package-name" maxlength="60" placeholder="Darts &amp; Dinner">
+          </label>
+          <label>Minutes of darts
+            <input type="number" id="package-minutes" min="15" max="240" step="15" value="60" inputmode="numeric">
+          </label>
+          <label>How many codes
+            <input type="number" id="package-count" min="1" max="500" step="1" value="50" inputmode="numeric">
+          </label>
+          <label>Our share per code (£)
+            <input type="text" id="package-share" inputmode="decimal" placeholder="5.00">
+          </label>
+          <p class="hint wide" id="package-where">The codes appear on that venue’s <a href="../vouchers/" id="package-vouchers-link">voucher page</a>, with the free-darts codes, for the staff to hand out with each package.</p>
+          <p class="error wide" id="package-error" role="alert" hidden></p>
+          <button class="primary" id="package-add" type="submit">Make the codes</button>
+          <button class="ghost" id="package-cancel" type="button">Cancel</button>
+        </form>
+      </section>
+    </section>
+
+    <details class="history" id="retired">
+      <summary>Retired codes <span id="retired-count"></span></summary>
+      <ul class="hist" id="retired-list"></ul>
+    </details>
+
+    <footer>
+      <div class="status" id="status" role="status"><span class="dot"></span><span id="status-text">Loading…</span></div>
+      <div class="foot-actions">
+        <button class="link" id="refresh" type="button">Reload</button>
+        <button class="link" id="signout" type="button">Sign out</button>
+      </div>
+      <div class="signed-in" id="signed-in"></div>
+    </footer>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  var CFG = window.PAY_CONFIG || {};
+  var MOCK = window.CODES_MOCK || null;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var state = {
+    email: '',
+    data: null,
+    month: thisMonth(),      // 'YYYY-MM'
+    busy: false,
+    lastOk: null,
+    failing: false,
+    confirming: null,        // { id, replace } while a row asks "are you sure?"
+    flash: null              // { locationId, retired, replacement, name } after a New number / Remove
+  };
+
+  var VIEWS = ['loading', 'signin', 'denied', 'app'];
+  function show(id) { VIEWS.forEach(function (v) { $(v).hidden = v !== id; }); }
+
+  var toastTimer = null;
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+
+  // ---- small helpers ------------------------------------------------------------------------
+  function h(tag, attrs, kids) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') node.textContent = attrs[k];
+      else if (k === 'class') node.className = attrs[k];
+      else if (k === 'hidden') node.hidden = !!attrs[k];
+      else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), attrs[k]);
+      else node.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (kid) {
+      if (kid == null || kid === false) return;
+      node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+    });
+    return node;
+  }
+  function money(minor) {
+    var n = Number(minor) || 0;
+    return (n < 0 ? '−£' : '£') + (Math.abs(n) / 100).toFixed(2);
+  }
+  function pounds(minor) { return ((Number(minor) || 0) / 100).toFixed(2); }
+  function day(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/London' });
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+
+  function thisMonth() {
+    // London's month, not the browser's: the payroll month is the pub's.
+    var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit' })
+      .formatToParts(new Date());
+    var y = parts.filter(function (p) { return p.type === 'year'; })[0].value;
+    var m = parts.filter(function (p) { return p.type === 'month'; })[0].value;
+    return y + '-' + m;
+  }
+  function shiftMonth(ym, by) {
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1 + by;
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    return y + '-' + String(m + 1).padStart(2, '0');
+  }
+  function monthName(ym) {
+    var d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 15));
+    return d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  }
+  function shortMonth(ym) {
+    var d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 15));
+    return d.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+  }
+  /** Typed codes are kept as the board reads them: upper case, A-Z and 0-9 only. */
+  function normalise(text) { return String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+  function copy(text) {
+    function fallback() {
+      var area = h('textarea', { readonly: '', style: 'position:fixed;opacity:0' });
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      area.remove();
+      return ok ? Promise.resolve() : Promise.reject(new Error('no copy'));
+    }
+    var go = navigator.clipboard && navigator.clipboard.writeText
+      ? navigator.clipboard.writeText(text).catch(fallback) : fallback();
+    return go.then(function () { toast('Copied ' + text + '.'); },
+                   function () { toast('Couldn’t copy. The code is ' + text + '.'); });
+  }
+
+  // ---- auth (the dashboard's: Google, implicit flow, its storage key) -------------------------
+  var returningFromGoogle = /(^|[#&?])(access_token|code)=/.test(location.hash + '&' + location.search);
+  var storageWorks = (function () {
+    try { localStorage.setItem('dc-probe', '1'); localStorage.removeItem('dc-probe'); return true; }
+    catch (e) { return false; }
+  })();
+  var sb = null;
+  if (!MOCK && window.supabase && CFG.supabaseUrl) {
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.anonKey, {
+      auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
+              storageKey: 'hawktivity-dashboard-auth' }
+    });
+  }
+  function signIn() {
+    $('signin-btn').disabled = true;
+    sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } }
+    }).then(function (r) {
+      if (r.error) { $('signin-btn').disabled = false; showSigninError(r.error.message); }
+    });
+  }
+  function signOut() {
+    state.data = null; currentUser = null;
+    if (MOCK) { show('signin'); return Promise.resolve(); }
+    return sb.auth.signOut().then(function () { show('signin'); $('signin-btn').disabled = false; });
+  }
+  function showSigninError(msg) { var e = $('signin-error'); e.textContent = msg; e.hidden = !msg; }
+
+  var currentUser = null;
+  function onSession(session) {
+    if (location.hash.indexOf('access_token') >= 0) history.replaceState(null, '', location.pathname + location.search);
+    if (!session) {
+      currentUser = null;
+      show('signin');
+      $('signin-btn').disabled = false;
+      if (returningFromGoogle) {
+        showSigninError('Google signed you in, but this browser did not keep the login. Open the link in Safari or Chrome itself rather than inside WhatsApp, and allow cookies and website data for this site, then try again.');
+      }
+      returningFromGoogle = false;
+      $('signin-note').hidden = storageWorks;
+      return;
+    }
+    returningFromGoogle = false;
+    if (currentUser === session.user.id) return;          // a token refresh, not a new person
+    currentUser = session.user.id;
+    state.email = session.user.email || '';
+    enter();
+  }
+
+  // ---- the database -------------------------------------------------------------------------
+  function rpc(name, args) {
+    if (MOCK) return Promise.resolve(MOCK.call(name, args || {}));
+    return sb.rpc(name, args || {});
+  }
+
+  /**
+   * One of the write functions. Each answers { ok:true, ... } or { ok:false, error:"..." } with a
+   * readable message; a refusal from Postgres itself (not a viewer: 42501) comes back as an error.
+   * Resolves to the answer, or to { ok:false, error } for anything else, so every form shows the
+   * reason in place.
+   */
+  function write(name, args) {
+    return rpc(name, args).then(function (r) {
+      if (r.error) {
+        if (r.error.code === '42501') { deny(); return { ok: false, error: 'This account can’t change codes.', denied: true }; }
+        return { ok: false, error: r.error.message || 'That didn’t work. Try again.' };
+      }
+      var data = r.data || {};
+      if (!data.ok) return { ok: false, error: data.error || data.message || 'That didn’t work. Try again.' };
+      return data;
+    }, function (e) {
+      return { ok: false, error: 'No connection to the database. ' + ((e && e.message) || 'Try again.') };
+    });
+  }
+
+  function venues() { return (state.data && state.data.venues) || []; }
+  function venueName(id) {
+    var v = venues().filter(function (x) { return x.locationId === id; })[0];
+    return v ? v.name : 'Venue ' + String(id).slice(0, 8);
+  }
+  function codes() { return (state.data && state.data.codes) || []; }
+
+  function fetchCodes() {
+    if (state.busy) return Promise.resolve();
+    state.busy = true;
+    renderStatus('Loading ' + monthName(state.month) + '…');
+    return rpc('dashboard_codes', { p_month: state.month + '-01' }).then(function (r) {
+      if (r.error) {
+        if (r.error.code === '42501') { deny(); return; }
+        throw r.error;
+      }
+      var data = r.data || {};
+      if (!data.ok) throw new Error(data.error || 'The database said no.');
+      state.data = data;
+      if (data.month && /^\d{4}-\d{2}$/.test(data.month)) state.month = data.month;
+      state.lastOk = new Date();
+      state.failing = false;
+      $('load-error').hidden = true;
+      show('app');
+      render();
+    }).catch(function (e) {
+      state.failing = true;
+      show('app');
+      $('load-error').textContent = 'Couldn’t load the codes: ' + ((e && e.message) || 'try again') + '. Tap Reload.';
+      $('load-error').hidden = false;
+      if (!state.data) render();
+      console.warn('dashboard_codes failed', e);
+    }).then(function () {
+      state.busy = false;
+      renderStatus();
+    });
+  }
+
+  function deny() {
+    $('denied-email').textContent = state.email || 'This account';
+    show('denied');
+  }
+
+  function enter() {
+    if (CFG.environment && CFG.environment !== 'prod') {
+      $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false;
+    }
+    // Prices answers hawktivity.com accounts only; the link follows, as on the sessions dashboard.
+    $('prices-link').hidden = !/@hawktivity\.com$/i.test(state.email || '');
+    if (MOCK) {
+      $('dash-link').href = '../?mock';
+      $('prices-link').href = '../prices/?mock';
+      $('vouchers-link').href = '../vouchers/?mock';
+      $('package-vouchers-link').href = '../vouchers/?mock';
+    }
+    $('signed-in').textContent = state.email ? 'Signed in as ' + state.email : '';
+    show('loading');
+    fetchCodes();
+  }
+
+  // ---- drawing ------------------------------------------------------------------------------
+  function render() {
+    var data = state.data || { venues: [], codes: [], packages: [], owedByVenue: [] };
+    var current = thisMonth();
+    $('month-label').textContent = monthName(state.month);
+    $('month-next').disabled = state.month >= current;
+    $('owed-title').textContent = 'Owed to staff · ' + monthName(state.month);
+    $('csv').disabled = !state.data;
+
+    fillVenueSelect($('staff-venue'), 'codes:staff-venue');
+    fillVenueSelect($('package-venue'), 'codes:package-venue');
+    fillVenueChecks();
+
+    renderOwed(data);
+    renderStaff(data);
+    renderLeaflets(data);
+    renderPackages(data);
+    renderRetired(data);
+  }
+
+  function remembered(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function remember(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* fine */ } }
+
+  function fillVenueSelect(select, key) {
+    var keep = select.value || remembered(key);
+    select.textContent = '';
+    venues().forEach(function (v) { select.appendChild(h('option', { value: v.locationId, text: v.name })); });
+    if (keep && venues().some(function (v) { return v.locationId === keep; })) select.value = keep;
+  }
+
+  function fillVenueChecks() {
+    var box = $('leaflet-venues');
+    var ticked = {};
+    Array.prototype.forEach.call(box.querySelectorAll('input'), function (i) { ticked[i.value] = i.checked; });
+    Array.prototype.slice.call(box.querySelectorAll('label')).forEach(function (l) { l.remove(); });
+    venues().forEach(function (v) {
+      var input = h('input', { type: 'checkbox', value: v.locationId });
+      // Every venue ticked to start with: a leaflet code usually works at all of them (EPSOM).
+      input.checked = ticked.hasOwnProperty(v.locationId) ? ticked[v.locationId] : true;
+      box.appendChild(h('label', {}, [input, v.name]));
+    });
+  }
+
+  /** The payroll card: each venue's total owed to its staff in the month, and how many games. */
+  function renderOwed(data) {
+    var list = $('owed-list');
+    list.textContent = '';
+    var rows = (data.owedByVenue && data.owedByVenue.length ? data.owedByVenue : venues().map(function (v) {
+      return { locationId: v.locationId, name: v.name, staffOwedMinor: 0 };
+    }));
+    if (!rows.length) {
+      list.appendChild(h('li', { class: 'empty', text: 'No venues.' }));
+      return;
+    }
+    rows.forEach(function (row) {
+      var staff = codes().filter(function (c) {
+        return c.kind === 'staff' && (c.locationIds || []).indexOf(row.locationId) >= 0 && c.month && c.month.owedMinor > 0;
+      });
+      var games = staff.reduce(function (n, c) { return n + (c.month.groups || 0); }, 0);
+      list.appendChild(h('li', {}, [
+        h('div', { class: 'who' }, [row.name || venueName(row.locationId),
+          h('small', { text: staff.length
+            ? plural(games, 'paid game') + ' across ' + plural(staff.length, 'person', 'people')
+            : 'Nothing owed this month' })]),
+        h('div', { class: 'sum', text: money(row.staffOwedMinor || 0) })
+      ]));
+    });
+  }
+
+  /** Staff codes, a card per venue: the live ones, each with New number and Remove. */
+  function renderStaff(data) {
+    var box = $('staff-venues');
+    box.textContent = '';
+    var label = shortMonth(state.month);
+
+    venues().forEach(function (v) {
+      var live = codes().filter(function (c) {
+        return c.kind === 'staff' && !c.retiredAt && (c.locationIds || []).indexOf(v.locationId) >= 0;
+      }).sort(function (a, b) { return String(a.personName || a.code).localeCompare(String(b.personName || b.code)); });
+      var owed = (data.owedByVenue || []).filter(function (o) { return o.locationId === v.locationId; })[0];
+
+      var card = h('section', { class: 'card' }, [
+        h('div', { class: 'card-top' }, [
+          h('h3', { text: v.name }),
+          h('span', { class: 'chip' + (owed && owed.staffOwedMinor ? ' owed' : ''),
+            text: plural(live.length, 'code') + (owed ? ' · ' + money(owed.staffOwedMinor) + ' owed' : '') })
+        ])
+      ]);
+
+      if (state.flash && state.flash.locationId === v.locationId) card.appendChild(flashPanel(state.flash));
+
+      if (!live.length) {
+        card.appendChild(h('p', { class: 'empty', text: 'No staff codes here yet. Add someone above.' }));
+      } else {
+        var list = h('ul', { class: 'codes' });
+        live.forEach(function (c) { list.appendChild(staffRow(c, label)); });
+        card.appendChild(list);
+      }
+      box.appendChild(card);
+    });
+  }
+
+  function staffRow(c, label) {
+    var m = c.month || {};
+    var t = c.total || {};
+    var li = h('li', {}, [
+      h('div', {}, [
+        h('div', { class: 'big', text: c.code }),
+        h('div', { class: 'who-line' }, [c.personName || c.label || '',
+          h('small', { text: c.createdAt ? ' · since ' + day(c.createdAt) : '' })])
+      ]),
+      h('div', { class: 'owe' }, [
+        h('div', { class: 'sum', text: money(m.owedMinor || 0) }),
+        h('small', { text: 'owed ' + label })
+      ]),
+      h('div', { class: 'facts' }, [
+        fact(label + ':', plural(m.groups || 0, 'group')),
+        fact('paid', money(m.paidMinor || 0)),
+        h('span', { class: 'total' }, [ 'All time ', h('b', { text: plural(t.groups || 0, 'group') }), ', ',
+          h('b', { text: money(t.owedMinor || 0) }), ' earned' ])
+      ])
+    ]);
+    li.appendChild(rowActions(c, [
+      { replace: true, label: 'New number', className: 'small' },
+      { replace: false, label: 'Remove', className: 'small danger' }
+    ]));
+    return li;
+  }
+
+  function fact(label, value) {
+    return h('span', {}, [label + ' ', h('b', { text: value })]);
+  }
+
+  /**
+   * The buttons under a code, or -- once one is tapped -- the in-page question that replaces them.
+   * Not window.confirm: a native dialog on a phone hides what is being changed.
+   */
+  function rowActions(c, buttons) {
+    var asking = state.confirming && state.confirming.id === c.id ? state.confirming : null;
+    if (!asking) {
+      return h('div', { class: 'actions' }, buttons.map(function (b) {
+        return h('button', { type: 'button', class: b.className, text: b.label, onclick: function () {
+          state.confirming = { id: c.id, replace: b.replace };
+          render();
+        } });
+      }));
+    }
+    var who = c.personName || c.label || c.code;
+    var text = c.kind !== 'staff'
+      ? 'Remove ' + c.code + '? It stops working on every board straight away. Groups that already used it keep their discount.'
+      : asking.replace
+        ? 'Give ' + who + ' a new number? ' + c.code + ' stops working straight away, and ' + who
+          + ' gets a new code to hand out. What ' + c.code + ' already earned is still owed.'
+        : 'Remove ' + who + '’s code? ' + c.code + ' stops working straight away. What it already earned is still owed.';
+    var yes = h('button', { type: 'button', class: 'small go',
+      text: c.kind !== 'staff' ? 'Yes, remove ' + c.code : asking.replace ? 'Yes, new number' : 'Yes, remove ' + c.code });
+    var no = h('button', { type: 'button', class: 'small', text: 'Cancel' });
+    var err = h('p', { class: 'error', role: 'alert', hidden: true });
+    no.addEventListener('click', function () { state.confirming = null; render(); });
+    yes.addEventListener('click', function () {
+      yes.disabled = true; no.disabled = true; err.hidden = true;
+      yes.textContent = 'Working…';
+      write('codes_retire', { p_id: c.id, p_replace: !!asking.replace }).then(function (answer) {
+        if (!answer.ok) {
+          if (answer.denied) return;
+          err.textContent = answer.error;
+          err.hidden = false;
+          yes.disabled = false; no.disabled = false;
+          yes.textContent = asking.replace ? 'Yes, new number' : 'Yes, remove ' + c.code;
+          return;
+        }
+        state.confirming = null;
+        if (c.kind === 'staff') {
+          state.flash = { locationId: (c.locationIds || [])[0], retired: answer.retired || c.code,
+                          replacement: answer.replacement || null, name: who };
+        }
+        toast(answer.replacement
+          ? (answer.retired || c.code) + ' is retired. ' + who + '’s new code is ' + answer.replacement + '.'
+          : (answer.retired || c.code) + ' is removed.');
+        return fetchCodes();
+      });
+    });
+    return h('div', { class: 'confirm', role: 'group', 'aria-label': 'Confirm' }, [
+      h('p', { text: text }), err, h('div', { class: 'actions' }, [yes, no])
+    ]);
+  }
+
+  /** What a New number or a Remove just did, at the top of that venue's card. */
+  function flashPanel(f) {
+    if (!f.replacement) {
+      return h('div', { class: 'made' }, [
+        h('p', { text: f.retired + ' is removed. It no longer works on any board.' }),
+        h('div', { class: 'actions' }, [h('button', { type: 'button', class: 'small', text: 'OK',
+          onclick: function () { state.flash = null; render(); } })])
+      ]);
+    }
+    return h('div', { class: 'made' }, [
+      h('p', { text: f.name + '’s new code' }),
+      h('div', { class: 'big', text: f.replacement }),
+      h('p', { text: f.retired + ' no longer works. Tell ' + f.name + ' the new one.' }),
+      h('div', { class: 'actions' }, [
+        h('button', { type: 'button', class: 'small go', text: 'Copy ' + f.replacement,
+          onclick: function () { copy(f.replacement); } }),
+        h('button', { type: 'button', class: 'small', text: 'Done', onclick: function () { state.flash = null; render(); } })
+      ])
+    ]);
+  }
+
+  function renderLeaflets() {
+    var list = $('leaflets');
+    list.textContent = '';
+    var label = shortMonth(state.month);
+    var live = codes().filter(function (c) { return c.kind === 'leaflet' && !c.retiredAt; })
+      .sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); });
+    $('leaflets-empty').hidden = live.length > 0;
+    live.forEach(function (c) {
+      var m = c.month || {};
+      var t = c.total || {};
+      var where = (c.venueNames && c.venueNames.length ? c.venueNames
+        : (c.locationIds || []).map(venueName)).join(' and ');
+      var li = h('li', {}, [
+        h('div', {}, [
+          h('div', { class: 'big', text: c.code }),
+          h('div', { class: 'who-line' }, [c.label || 'Leaflet code', h('small', { text: ' · ' + (c.percent || 20) + '% off · ' + where })])
+        ]),
+        h('div', { class: 'owe' }, [
+          h('div', { class: 'sum', text: String(m.groups || 0) }),
+          h('small', { text: 'used ' + label })
+        ]),
+        h('div', { class: 'facts' }, [
+          fact(label + ':', money(m.offMinor || 0) + ' off'),
+          fact('paid', money(m.paidMinor || 0)),
+          h('span', { class: 'total' }, ['All time ', h('b', { text: plural(t.groups || 0, 'group') }), ', ',
+            h('b', { text: money(t.offMinor || 0) }), ' off'])
+        ])
+      ]);
+      li.appendChild(rowActions(c, [{ replace: false, label: 'Remove', className: 'small danger' }]));
+      list.appendChild(li);
+    });
+  }
+
+  /** A statement per venue for the month: each package batch, codes used, our share, owed to us. */
+  function renderPackages(data) {
+    var box = $('packages');
+    box.textContent = '';
+    var packages = data.packages || [];
+    var label = monthName(state.month);
+    var shown = 0;
+    venues().forEach(function (v) {
+      var rows = packages.filter(function (p) { return p.locationId === v.locationId; });
+      if (!rows.length) return;
+      shown++;
+      var used = 0, owed = 0;
+      var body = h('tbody', {}, rows.map(function (p) {
+        used += p.usedThisMonth || 0;
+        owed += p.owedMinor || 0;
+        return h('tr', {}, [
+          h('td', {}, [p.packageName || p.label || 'Package',
+            h('small', { text: (p.minutes ? p.minutes + ' min · ' : '') + plural(p.codes || 0, 'code') + ' made' })]),
+          h('td', { class: 'n', text: String(p.usedThisMonth || 0) }),
+          h('td', { class: 'n', text: money(p.shareMinor || 0) }),
+          h('td', { class: 'n', text: money(p.owedMinor || 0) })
+        ]);
+      }));
+      var table = h('table', { class: 'statement' }, [
+        h('thead', {}, [h('tr', {}, [
+          h('th', { text: 'Package' }), h('th', { class: 'n', text: 'Used' }),
+          h('th', { class: 'n', text: 'Our share' }), h('th', { class: 'n', text: 'Owed to us' })
+        ])]),
+        body,
+        h('tfoot', {}, [h('tr', {}, [
+          h('td', { text: 'Total' }), h('td', { class: 'n', text: String(used) }), h('td', {}),
+          h('td', { class: 'n', text: money(owed) })
+        ])])
+      ]);
+      box.appendChild(h('section', { class: 'card' }, [
+        h('div', { class: 'card-top' }, [h('h3', { text: v.name }), h('span', { class: 'chip', text: label })]),
+        h('div', { class: 'table-wrap' }, [table])
+      ]));
+    });
+    if (!shown) box.appendChild(h('p', { class: 'empty', text: 'No package batches yet.' }));
+  }
+
+  function renderRetired() {
+    var list = $('retired-list');
+    list.textContent = '';
+    var gone = codes().filter(function (c) { return !!c.retiredAt; })
+      .sort(function (a, b) { return String(b.retiredAt).localeCompare(String(a.retiredAt)); });
+    $('retired-count').textContent = gone.length ? '· ' + gone.length : '';
+    $('retired').hidden = !gone.length;
+    var label = shortMonth(state.month);
+    gone.forEach(function (c) {
+      var m = c.month || {};
+      list.appendChild(h('li', {}, [
+        h('span', { class: 'c', text: c.code }),
+        h('span', { text: (c.personName || c.label || (c.kind === 'leaflet' ? 'Leaflet code' : '')) }),
+        h('span', { text: 'retired ' + day(c.retiredAt) }),
+        c.replacedBy ? h('span', {}, ['→ ', h('span', { class: 'to', text: c.replacedBy })])
+                     : h('span', { text: 'removed' }),
+        c.kind === 'staff' && m.owedMinor ? h('span', { text: label + ': ' + money(m.owedMinor) + ' still owed' }) : null
+      ]));
+    });
+  }
+
+  function renderStatus(text) {
+    var box = $('status');
+    box.className = 'status' + (state.failing ? ' bad' : state.lastOk ? ' ok' : '');
+    $('status-text').textContent = text || (state.failing
+      ? 'Couldn’t reach the database' + (state.lastOk ? '. Showing what was there at ' + time(state.lastOk) : '') + '.'
+      : state.lastOk ? 'Up to date at ' + time(state.lastOk) + '.' : 'Loading…');
+  }
+  function time(d) { return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); }
+
+  // ---- adding -------------------------------------------------------------------------------
+  function formError(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
+
+  $('add-staff').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var name = $('staff-name').value.trim();
+    var venue = $('staff-venue').value;
+    formError('staff-error', '');
+    if (!/[A-Za-z]/.test(name)) { formError('staff-error', 'Type their first name.'); $('staff-name').focus(); return; }
+    if (!venue) { formError('staff-error', 'Pick the venue they work at.'); return; }
+    remember('codes:staff-venue', venue);
+    var button = $('staff-add');
+    button.disabled = true; button.textContent = 'Making their code…';
+    write('codes_add_staff', { p_first_name: name, p_location_id: venue }).then(function (answer) {
+      button.disabled = false; button.textContent = 'Make their code';
+      if (!answer.ok) { if (!answer.denied) formError('staff-error', answer.error); return; }
+      var made = answer.code || {};
+      var who = made.personName || name;
+      var panel = $('staff-made');
+      panel.textContent = '';
+      panel.appendChild(h('p', { text: who + '’s code at ' + venueName(venue) }));
+      panel.appendChild(h('div', { class: 'big', text: made.code || '?' }));
+      panel.appendChild(h('p', { text: 'Tell ' + who + ': a group types it on the board before they pay, and gets 20% off their first game. ' + who + ' earns £2 for each one.' }));
+      panel.appendChild(h('div', { class: 'actions' }, [
+        h('button', { type: 'button', class: 'small go', text: 'Copy ' + (made.code || ''),
+          onclick: function () { copy(made.code || ''); } }),
+        h('button', { type: 'button', class: 'small', text: 'Done', onclick: function () { panel.hidden = true; } })
+      ]));
+      panel.hidden = false;
+      $('staff-name').value = '';
+      return fetchCodes();
+    });
+  });
+
+  $('leaflet-open').addEventListener('click', function () {
+    $('add-leaflet').hidden = false; $('leaflet-open').hidden = true; $('leaflet-code').focus();
+  });
+  $('leaflet-cancel').addEventListener('click', function () {
+    $('add-leaflet').hidden = true; $('leaflet-open').hidden = false; formError('leaflet-error', '');
+  });
+  $('leaflet-code').addEventListener('input', function () {
+    var clean = normalise(this.value);
+    if (clean !== this.value.toUpperCase()) this.value = clean;
+  });
+  $('add-leaflet').addEventListener('submit', function (event) {
+    event.preventDefault();
+    formError('leaflet-error', '');
+    var code = normalise($('leaflet-code').value);
+    var label = $('leaflet-label').value.trim();
+    var pct = Number($('leaflet-pct').value);
+    var where = Array.prototype.filter.call($('leaflet-venues').querySelectorAll('input'), function (i) { return i.checked; })
+      .map(function (i) { return i.value; });
+    if (code.length < 3) { formError('leaflet-error', 'The code needs at least 3 letters or numbers.'); return; }
+    if (!(pct >= 1 && pct <= 99 && Math.round(pct) === pct)) { formError('leaflet-error', 'Percent off is a whole number from 1 to 99.'); return; }
+    if (!where.length) { formError('leaflet-error', 'Tick at least one venue.'); return; }
+    var button = $('leaflet-add');
+    button.disabled = true; button.textContent = 'Adding…';
+    write('codes_add_leaflet', { p_code: code, p_label: label || null, p_location_ids: where, p_percent: pct })
+      .then(function (answer) {
+        button.disabled = false; button.textContent = 'Add leaflet code';
+        if (!answer.ok) { if (!answer.denied) formError('leaflet-error', answer.error); return; }
+        toast(((answer.code && answer.code.code) || code) + ' works now at ' + where.map(venueName).join(' and ') + '.');
+        $('add-leaflet').reset();
+        $('leaflet-pct').value = '20';
+        $('add-leaflet').hidden = true; $('leaflet-open').hidden = false;
+        return fetchCodes();
+      });
+  });
+
+  $('package-open').addEventListener('click', function () {
+    $('add-package').hidden = false; $('package-open').hidden = true; $('package-name').focus();
+  });
+  $('package-cancel').addEventListener('click', function () {
+    $('add-package').hidden = true; $('package-open').hidden = false; formError('package-error', '');
+  });
+  $('add-package').addEventListener('submit', function (event) {
+    event.preventDefault();
+    formError('package-error', '');
+    var venue = $('package-venue').value;
+    var name = $('package-name').value.trim();
+    var minutes = Number($('package-minutes').value);
+    var count = Number($('package-count').value);
+    var share = String($('package-share').value).trim().replace(/^£/, '');
+    var shareMinor = /^\d+(\.\d{1,2})?$/.test(share) ? Math.round(Number(share) * 100) : NaN;
+    if (!venue) { formError('package-error', 'Pick the venue.'); return; }
+    if (!name) { formError('package-error', 'Give the package a name, e.g. Darts & Dinner.'); return; }
+    if (!(minutes >= 15 && minutes <= 240 && Math.round(minutes) === minutes)) { formError('package-error', 'Minutes of darts: 15 to 240.'); return; }
+    if (!(count >= 1 && count <= 500 && Math.round(count) === count)) { formError('package-error', 'How many codes: 1 to 500.'); return; }
+    if (!(shareMinor >= 0)) { formError('package-error', 'Our share per code, in pounds, e.g. 5.00.'); return; }
+    remember('codes:package-venue', venue);
+    var button = $('package-add');
+    button.disabled = true; button.textContent = 'Making the codes…';
+    write('codes_add_package_batch', { p_location_id: venue, p_package_name: name, p_minutes: minutes,
+                                       p_count: count, p_share_minor: shareMinor })
+      .then(function (answer) {
+        button.disabled = false; button.textContent = 'Make the codes';
+        if (!answer.ok) { if (!answer.denied) formError('package-error', answer.error); return; }
+        toast(plural(answer.count || count, name + ' code') + ' made for ' + venueName(venue)
+          + '. They’re on its voucher page now.');
+        $('add-package').reset();
+        $('package-minutes').value = '60'; $('package-count').value = '50';
+        $('add-package').hidden = true; $('package-open').hidden = false;
+        return fetchCodes();
+      });
+  });
+
+  // ---- the month ----------------------------------------------------------------------------
+  function goMonth(by) {
+    var next = shiftMonth(state.month, by);
+    if (next > thisMonth()) return;
+    state.month = next;
+    state.confirming = null;
+    state.flash = null;
+    render();
+    fetchCodes();
+  }
+  $('month-prev').addEventListener('click', function () { goMonth(-1); });
+  $('month-next').addEventListener('click', function () { goMonth(1); });
+
+  /**
+   * The month as a spreadsheet: every staff and leaflet code with figures for the month (retired
+   * ones too: what they earned before they went is still owed), then the package statement.
+   */
+  function downloadCsv() {
+    if (!state.data) return;
+    var header = ['Month', 'Type', 'Venue', 'Code', 'Who or what', 'Groups or codes used',
+      'Paid (£)', 'Discount given (£)', 'Our share per code (£)', 'Owed (£)', 'Owed to', 'Status'];
+    var lines = [header];
+    var month = state.month;
+    codes().slice().sort(function (a, b) {
+      return (a.kind + (a.venueNames || []).join() + a.code).localeCompare(b.kind + (b.venueNames || []).join() + b.code);
+    }).forEach(function (c) {
+      var m = c.month || {};
+      var where = (c.venueNames && c.venueNames.length ? c.venueNames : (c.locationIds || []).map(venueName)).join(' + ');
+      if (c.retiredAt && !(m.groups || m.owedMinor)) return;   // retired and quiet all month
+      lines.push([month, c.kind === 'staff' ? 'Staff code' : 'Leaflet code', where, c.code,
+        c.personName || c.label || '', m.groups || 0, pounds(m.paidMinor), pounds(m.offMinor), '',
+        c.kind === 'staff' ? pounds(m.owedMinor) : '', c.kind === 'staff' ? (c.personName || 'staff') : '',
+        c.retiredAt ? 'Retired ' + day(c.retiredAt) + (c.replacedBy ? ' (now ' + c.replacedBy + ')' : '') : 'Live']);
+    });
+    (state.data.owedByVenue || []).forEach(function (o) {
+      lines.push([month, 'Total owed to staff', o.name || venueName(o.locationId), '', '', '', '', '', '',
+        pounds(o.staffOwedMinor), 'staff (payroll)', '']);
+    });
+    (state.data.packages || []).forEach(function (p) {
+      lines.push([month, 'Package', p.venueName || venueName(p.locationId), '', p.packageName || p.label || '',
+        p.usedThisMonth || 0, '', '', pounds(p.shareMinor), pounds(p.owedMinor), 'Hawktivity', '']);
+    });
+    var csv = lines.map(function (row) {
+      return row.map(function (cell) {
+        var s = String(cell == null ? '' : cell);
+        // A leading = + - @ would be read as a formula by a spreadsheet.
+        if (/^[=+\-@]/.test(s)) s = "'" + s;
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\r\n');
+    var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+    var a = h('a', { href: URL.createObjectURL(blob), download: 'darts-codes-' + month + '.csv' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+  $('csv').addEventListener('click', downloadCsv);
+
+  // ---- wiring -------------------------------------------------------------------------------
+  $('refresh').addEventListener('click', function () { fetchCodes(); });
+  $('signout').addEventListener('click', signOut);
+  $('denied-out').addEventListener('click', signOut);
+  $('denied-switch').addEventListener('click', function () { signOut().then(function () { if (sb) signIn(); }); });
+  $('signin-btn').addEventListener('click', function () { signIn(); });
+
+  // An error coming back from Google or Supabase lands in the address bar.
+  var qs = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, ''));
+  if (qs.get('error_description') || qs.get('error')) {
+    showSigninError('Sign-in failed: ' + (qs.get('error_description') || qs.get('error')));
+    history.replaceState(null, '', location.pathname);
+  }
+
+  if (MOCK) {
+    currentUser = 'mock';
+    state.email = MOCK.email;
+    enter();
+  } else if (!sb) {
+    show('signin');
+    showSigninError('This copy of the page has no database to talk to.');
+    $('signin-btn').disabled = true;
+  } else {
+    sb.auth.onAuthStateChange(function (event, session) {
+      // Out of the callback: supabase-js holds a lock while it runs.
+      setTimeout(function () { onSession(session); }, 0);
+    });
+  }
+})();
+</script>
+</body>
+</html>

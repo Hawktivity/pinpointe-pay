@@ -87,6 +87,24 @@ voucher?** link appears under the card button for a new session. The code goes t
 time printed on the voucher, for any number of players. It is not offered once
 part of a group has paid by card.
 
+## Got a Code? (Dec 2026)
+
+A group types a staff code (SAM7: 20% off their first paid game, £2 to Sam) or a leaflet code
+(EPSOM) on the **board's** screen before they pay. The board puts the discount into the signed
+quote (`dc`, `fp`, `pct`, `dn`, with `amt` already discounted), so this page only shows it:
+the full price struck through and "20% off · code SAM7", on the pay screen, on a split
+share's screen and on the receipt. The line appears only when `amt = fp - (fp*pct+50)/100`
+and describe is charging that same amount; a quote without the fields looks as it always did.
+A quiet line under the card button says where codes go, and a `discount_gone` refusal from
+`create-checkout` is shown as sent. Walk it with `?mock&c=x&disc` (add `&case=split`,
+`splitpartial`, `ext`, ... or `&disc=EPSOM`), and `?mock&c=x&case=discountgone`.
+
+`dashboard/codes/` is where the team adds and removes codes: staff codes by venue (Add, New
+number, Remove), leaflet codes, package batches (whose codes appear on the venue's voucher
+page), a month picker with each venue's total owed to staff, and a CSV of the month. It calls
+`dashboard_codes`, `codes_add_staff`, `codes_retire`, `codes_add_leaflet` and
+`codes_add_package_batch` (pinpointe-supabase), which answer dashboard viewers only.
+
 ## Why the amount is not read from the URL
 
 An earlier draft displayed `amt` straight out of the payload. A guest could craft
@@ -112,6 +130,8 @@ signature first, figures second.
 | `ambassador.html` | an invited ambassador sets up their phone: name, date of birth, terms, passkey (`ambassador.html?mock&i=x`, `&case=invitephone`, `inviteexisting`, `inviteexpired`) |
 | `passkey.js` | passkey (Face ID) helpers shared by `index.html` and `ambassador.html` |
 | `dashboard/ambassadors/index.html` | invite, follow and end ambassadors, for Hawktivity Google accounts |
+| `dashboard/codes/index.html` | staff, leaflet and package codes, and what is owed for them each month, for dashboard viewers |
+| `dashboard/codes/mock.js` | made-up codes for walking that page on a laptop (`/dashboard/codes/?mock`, `&as=outsider`, `&fail=1`, `&empty=1`) |
 | `dashboard/ambassadors/mock.js` | made-up ambassadors for walking that page on a laptop (`/dashboard/ambassadors/?mock`, `&as=outsider`) |
 | `notebook.html` | Ezra's notebook for Murder at Last Orders: the case so far, private crosses on suspects, and the table's WHO / HOW / WHY vote. Polls the `mystery-notebook` Edge Function with the board's signed `note` code; no account, no typed text |
 | `murder/notebook-mock.js` | a made-up Case 1 for walking the notebook on a laptop (`notebook.html?mock=1`, `&case=briefing`, `accusing`, `closed`, `waiting`, `offline`, `bad`) |

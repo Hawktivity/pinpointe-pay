@@ -100,7 +100,7 @@ h2 {
   display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;
   padding-bottom: 18px; border-bottom: 1px solid var(--line);
 }
-.top .who { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--dim); }
+.top .who { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
 .top .who .email { color: var(--paper); font-weight: 500; overflow-wrap: anywhere; }
 .envtag {
   font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
@@ -295,6 +295,7 @@ select, .small {
         <a id="ambassadors-link" class="link" href="ambassadors/" hidden>Ambassadors</a>
         <a id="bookings-link" class="link" href="bookings/" hidden>Bookings</a>
         <a id="venue-link" class="link" href="venue/" hidden>Venue view</a>
+        <a id="codes-link" class="link" href="codes/">Codes</a>
         <button id="signout" class="link" type="button">Sign out</button>
       </div>
     </header>
@@ -1193,6 +1194,9 @@ select, .small {
     // What a venue sees of its own darts (venue_report(): every venue for hawktivity.com).
     $('venue-link').hidden = $('prices-link').hidden;
     if (MOCK) $('venue-link').href = 'venue/?mock&as=admin';
+    // Staff, leaflet and package codes (Got a Code?, Dec 2026). Its functions answer every
+    // dashboard viewer (dashboard_viewer_ok()), so the link is for everybody who got this far.
+    if (MOCK) $('codes-link').href = 'codes/?mock';
     if (CFG.environment && CFG.environment !== 'prod') { $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false; }
     show('app');
     if (!entered) {
