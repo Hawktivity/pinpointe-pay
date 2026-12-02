@@ -8,7 +8,8 @@
  *   ?mock&as=admin        signed in as Hawktivity (every venue, price box, who can book)
  *
  * The rules copy venue_booking_save() closely enough to walk through: price per
- * hour, the 10-minute switch, overlaps, a group playing, the lock once it starts.
+ * hour, the 10-minute switch, overlaps, a group playing, the lock once it starts,
+ * and bookings without darts (no price, no switch, the board isn't told).
  * -------------------------------------------------------------------------- */
 (function () {
   'use strict';
@@ -35,14 +36,16 @@
     var b = { id: 'mock-' + (++seq), locationId: loc, clientName: name, startsAt: s, endsAt: e, boardFrom: cut, publicLastEndAt: cut,
       priceMinor: Math.round(v.hourMinor * (Date.parse(e) - Date.parse(s)) / 3600000), currency: 'GBP', collectedBy: 'venue',
       notes: null, createdBy: 'ruth@metropolis.example', createdAt: new Date().toISOString(), updatedBy: null, updatedAt: null,
-      cancelledAt: null, cancelledBy: null, onPage: true, started: false };
+      cancelledAt: null, cancelledBy: null, onPage: true, started: false, darts: true };
     for (var k in extra || {}) b[k] = extra[k];
+    if (!b.darts) { b.boardFrom = null; b.publicLastEndAt = null; b.priceMinor = null; b.currency = null; b.collectedBy = null; }
     b.version = b.updatedAt || b.createdAt;
     return b;
   }
   var bookings = [
     mk('mock-metropolis', 'Brightwell Christmas', 9, 19, 30, 22, 30, { notes: 'Jo 07700 900123, about 40 people' }),
     mk('mock-metropolis', 'Epsom Rugby Club', 2, 13, 0, 15, 0, {}),
+    mk('mock-metropolis', 'Rotary lunch', 5, 12, 0, 15, 0, { darts: false, notes: 'Function room, no darts' }),
     mk('mock-rising-sun', 'Upstairs party', 4, 20, 0, 23, 0, { createdBy: 'max@risingsun.example' }),
     mk('mock-metropolis', 'Old booking', -6, 19, 30, 21, 30, { cancelledAt: at(-8, 10, 0), cancelledBy: 'ruth@metropolis.example' })
   ];
@@ -53,7 +56,7 @@
   function myEmail() { return admin() ? 'richard@hawktivity.com' : 'ruth@metropolis.example'; }
   function myVenues() { return admin() ? venues : venues.filter(function (v) { return v.locationId === 'mock-metropolis'; }); }
   function flags(b) {
-    var now = Date.now(), from = Date.parse(b.boardFrom), end = Date.parse(b.endsAt);
+    var now = Date.now(), from = Date.parse(b.darts ? b.boardFrom : b.startsAt), end = Date.parse(b.endsAt);
     b.canEdit = !b.cancelledAt && now < from;
     b.canCancel = !b.cancelledAt && now < end && (now < from || (admin() && !b.started));
     return b;
@@ -72,25 +75,31 @@
     var loc = old ? old.locationId : a.p_location_id;
     var v = myVenues().filter(function (x) { return x.locationId === loc; })[0];
     if (!v) return err('42501', 'You can’t book that venue’s board');
-    if (old && Date.now() >= Date.parse(old.boardFrom)) return err('22023', 'That booking has started, so it can’t be changed here. Ring Hawktivity.');
+    var darts = a.p_darts !== false;
+    if (old && Date.now() >= Date.parse(old.darts ? old.boardFrom : old.startsAt)) return err('22023', 'That booking has started, so it can’t be changed here. Ring Hawktivity.');
     if (old && a.p_based_on && a.p_based_on !== old.version) return err('40001', 'Someone else changed this booking. Reload the page and try again.');
     var name = String(a.p_client_name || '').trim();
     if (!name || name.length > 40) return err('22023', 'Give the party a name of up to 40 letters (the board shows it)');
-    var s = Date.parse(a.p_starts_at), e = Date.parse(a.p_ends_at), cut = s - GAP * 60000;
+    var s = Date.parse(a.p_starts_at), e = Date.parse(a.p_ends_at), cut = darts ? s - GAP * 60000 : s;
     if (e - s < 30 * 60000) return err('22023', 'A booking is at least 30 minutes');
     if (s <= Date.now()) return err('22023', 'That start time has passed');
-    if (e - cut > 12 * 3600000) return err('22023', 'A booking can be at most 11 h 50 min long');
-    if (paidUntil[loc] && paidUntil[loc] > cut) {
+    if (darts && e - cut > 12 * 3600000) return err('22023', 'A booking with darts can be at most 11 h 50 min long');
+    if (!darts && e - s > 12 * 3600000) return err('22023', 'A booking can be at most 12 hours long');
+    if (darts && paidUntil[loc] && paidUntil[loc] > cut) {
       var later = Math.ceil((paidUntil[loc] + GAP * 60000) / 300000) * 300000;
       return err('22023', 'A group has paid to play until ' + hm(paidUntil[loc]) + '. Start the booking at ' + hm(later) + ' or later.');
     }
     var clash = bookings.filter(function (b) {
-      return b.locationId === loc && b !== old && !b.cancelledAt && Date.parse(b.publicLastEndAt) < e && cut < Date.parse(b.endsAt);
+      if (b.locationId !== loc || b === old || b.cancelledAt) return false;
+      return darts && b.darts ? Date.parse(b.publicLastEndAt) < e && cut < Date.parse(b.endsAt)
+                              : Date.parse(b.startsAt) < e && s < Date.parse(b.endsAt);
     })[0];
-    if (clash) return err('23P01', 'That overlaps "' + clash.clientName + '" (' + hm(clash.startsAt) + ' to ' + hm(clash.endsAt) + '). The board needs ' + GAP + ' minutes between them.');
-    var price = admin() && a.p_price_minor != null ? a.p_price_minor : Math.round(v.hourMinor * (e - s) / 3600000);
-    var fields = { clientName: name, startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString(),
-      boardFrom: new Date(cut).toISOString(), publicLastEndAt: new Date(cut).toISOString(), priceMinor: price, notes: a.p_notes || null };
+    if (clash) return err('23P01', 'That overlaps "' + clash.clientName + '" (' + hm(clash.startsAt) + ' to ' + hm(clash.endsAt) + ').' +
+      (darts && clash.darts ? ' The board needs ' + GAP + ' minutes between them.' : ''));
+    var price = !darts ? null : admin() && a.p_price_minor != null ? a.p_price_minor : Math.round(v.hourMinor * (e - s) / 3600000);
+    var fields = { clientName: name, startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString(), darts: darts,
+      boardFrom: darts ? new Date(cut).toISOString() : null, publicLastEndAt: darts ? new Date(cut).toISOString() : null,
+      priceMinor: price, currency: darts ? 'GBP' : null, collectedBy: darts ? 'venue' : null, notes: a.p_notes || null };
     var saved;
     if (old) {
       for (var k in fields) old[k] = fields[k];

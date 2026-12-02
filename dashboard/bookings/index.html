@@ -15,6 +15,10 @@
    Venue bookings (Richard, 2 Dec 2026): a pub reserves its darts board for a
    function. Walk-ins can't play during the booking; the function plays free.
 
+   Every booking says whether darts were booked (20261202160000). Without darts
+   the time is only blocked out here (and in Slack): it is a room booking the
+   board never reads, so anyone at the board pays for games as normal.
+
    A booking is a private event (pinpointe-supabase 20261125100000), which the
    board already understands: paid games stop 10 minutes before, then the board
    says WELCOME, <PARTY> and darts are free until the end. This page only makes,
@@ -107,6 +111,8 @@ label.f small { font: 500 12px/1.4 var(--body); letter-spacing: 0; text-transfor
 }
 .f textarea { min-height: 72px; padding: 12px 14px; line-height: 1.4; resize: vertical; }
 .f input[type="date"], .f input[type="time"] { appearance: none; -webkit-appearance: none; }
+div.f { display: flex; flex-direction: column; gap: 6px; font: 600 11px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+div.f .seg button { text-transform: none; letter-spacing: 0; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .summary { border-top: 1px dashed var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .summary .price { font: 400 26px/1 var(--display); letter-spacing: .02em; }
@@ -206,14 +212,22 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     <div class="head">
       <div class="eyebrow"><span id="venue-name">Venues only</span><span class="envtag" data-envtag hidden></span></div>
       <h1>Book the board</h1>
-      <p>While it’s booked, walk-ins can’t play. From <b><span class="gap-words">10 minutes</span> before</b> your start the board welcomes your party by name, and darts are free for them until the end.</p>
+      <p><b>Darts included:</b> walk-ins can’t play. From <span class="gap-words">10 minutes</span> before your start the board welcomes your party by name, and darts are free for them until the end.</p>
+      <p><b>Venue booked, no darts:</b> block the time out here so nobody double-books. The board stays on normal paid games.</p>
     </div>
 
     <div class="seg" id="venue-seg" role="group" aria-label="Venue" hidden></div>
 
     <form class="card" id="form" autocomplete="off" novalidate>
       <h2 id="form-title">New booking</h2>
-      <label class="f">Party name <small>Shown on the board: “Welcome, …”. Up to 40 letters.</small>
+      <div class="f" role="group" aria-labelledby="darts-q">
+        <span id="darts-q">Darts included in the booking?</span>
+        <div class="seg" id="f-darts">
+          <button type="button" data-darts="yes" aria-pressed="false">Yes, darts included</button>
+          <button type="button" data-darts="no" aria-pressed="false">No, venue only</button>
+        </div>
+      </div>
+      <label class="f">Party name <small id="name-hint">Up to 40 letters.</small>
         <input id="f-name" maxlength="40" placeholder="e.g. Smith 40th" required>
       </label>
       <label class="f">Date
@@ -299,7 +313,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   var EMAIL_KEY = 'venue-bookings:email';
   var $ = function (id) { return document.getElementById(id); };
 
-  var state = { email: '', admin: false, venues: [], bookings: [], venueId: null, editing: null, access: [], busy: false };
+  var state = { email: '', admin: false, venues: [], bookings: [], venueId: null, editing: null, darts: null, access: [], busy: false };
 
   function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function save(key, value) { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
@@ -490,12 +504,40 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     var n = Number(text);
     return isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
   }
+  // The darts answer: null until picked (every new booking must say), then true or false.
+  function renderDarts() {
+    Array.prototype.forEach.call($('f-darts').querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', state.darts === (b.getAttribute('data-darts') === 'yes') ? 'true' : 'false');
+    });
+    $('name-hint').textContent = state.darts === false ? 'For your list. Up to 40 letters.' : 'Shown on the board: “Welcome, …”. Up to 40 letters.';
+    $('price-field').hidden = !state.admin || state.darts === false;
+    $('save').textContent = state.editing ? 'Save changes' : state.darts === false ? 'Block out the time' : 'Book the board';
+  }
+  Array.prototype.forEach.call($('f-darts').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () {
+      state.darts = b.getAttribute('data-darts') === 'yes';
+      formError(''); renderDarts(); renderSummary();
+    });
+  });
+
   function renderSummary() {
     var v = venue(), t = formTimes();
     var gap = v ? v.gapMinutes : 10;
-    if (!v || !t) { $('summary').hidden = true; return; }
+    if (!v || !t || state.darts == null) { $('summary').hidden = true; return; }
     var mins = Math.round((t.end - t.start) / 60000);
     if (mins <= 0) { $('summary').hidden = true; return; }
+    if (!state.darts) {
+      $('s-price').textContent = 'No darts';
+      var note = document.createElement('small');
+      note.textContent = lengthWords(mins) + ' · nothing to collect for darts';
+      $('s-price').appendChild(note);
+      $('s-board-when').textContent = 'The whole time the board shows';
+      $('s-board-name').textContent = 'Normal paid games';
+      $('s-board-line').textContent = 'Anyone can pay and play, your party too';
+      $('s-text').textContent = 'The time is blocked out on this page so nobody books darts over it. The board isn’t told about it.';
+      $('summary').hidden = false;
+      return;
+    }
     var price = adminPrice();
     var usual = Math.round(v.hourMinor * mins / 60);
     var shown = price == null || isNaN(price) ? usual : price;
@@ -521,15 +563,16 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 
   function startEdit(b) {
     state.editing = b;
+    state.darts = b.darts !== false;
     var s = new Date(b.startsAt), e = new Date(b.endsAt);
     $('f-name').value = b.clientName;
     $('f-date').value = ymd(s, tz());
     $('f-from').value = hm(s, tz());
     $('f-until').value = hm(e, tz());
     $('f-notes').value = b.notes || '';
-    $('f-price').value = state.admin ? (b.priceMinor / 100).toFixed(b.priceMinor % 100 ? 2 : 0) : '';
+    $('f-price').value = state.admin && b.priceMinor != null ? (b.priceMinor / 100).toFixed(b.priceMinor % 100 ? 2 : 0) : '';
     $('form-title').textContent = 'Change booking';
-    $('save').textContent = 'Save changes';
+    renderDarts();
     $('stop-edit').hidden = false;
     $('form').classList.add('editing');
     formError('');
@@ -538,9 +581,10 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   }
   function stopEdit() {
     state.editing = null;
+    state.darts = null;
     $('form').reset();
     $('form-title').textContent = 'New booking';
-    $('save').textContent = 'Book the board';
+    renderDarts();
     $('stop-edit').hidden = true;
     $('form').classList.remove('editing');
     formError('');
@@ -553,9 +597,11 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     formError('');
     var name = $('f-name').value.trim();
     var t = formTimes();
-    if (!name) { formError('Give the party a name: the board shows it.'); return; }
+    if (state.darts == null) { formError('Say whether darts are included in the booking.'); return; }
+    if (!name) { formError(state.darts ? 'Give the party a name: the board shows it.' : 'Give the booking a name.'); return; }
     if (!t) { formError('Pick a date, a start and an end.'); return; }
-    var price = adminPrice();
+    var darts = state.darts;
+    var price = darts ? adminPrice() : null;
     if (price != null && isNaN(price)) { formError('The price should be a number of pounds, like 60 or 0.'); return; }
     if (t.overnight && !confirm('That booking runs past midnight, until ' + hm(t.end, tz()) + ' on ' + dayWords(t.end, tz()) + '. Is that right?')) return;
     $('save').disabled = true;
@@ -568,19 +614,23 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       p_ends_at: t.end.toISOString(),
       p_notes: $('f-notes').value.trim() || null,
       p_price_minor: price,
-      p_based_on: editing ? editing.version : null
+      p_based_on: editing ? editing.version : null,
+      p_darts: darts
     }).then(function (r) {
       $('save').disabled = false;
       if (r.error) { formError(r.error.message); return; }
       take(r.data || {});
       stopEdit();
       render();
-      toast(editing ? 'Booking changed. The board picks it up within a few minutes.' : 'Booked. The board picks it up within a few minutes.');
+      var wasDarts = !!editing && editing.darts !== false;
+      toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Time blocked out. The board stays on normal paid games.')
+        : editing ? 'Booking changed. The board picks it up within a few minutes.' : 'Booked. The board picks it up within a few minutes.');
     }, function () { $('save').disabled = false; formError('Can’t reach the server. Nothing was saved; try again.'); });
   });
 
   function cancelBooking(b, button) {
-    if (!confirm('Cancel the booking for ' + b.clientName + ' on ' + dayWords(new Date(b.startsAt), tz()) + '? The board goes back to normal paid games.')) return;
+    if (!confirm('Cancel the booking for ' + b.clientName + ' on ' + dayWords(new Date(b.startsAt), tz()) + '?' +
+                 (b.darts === false ? '' : ' The board goes back to normal paid games.'))) return;
     button.disabled = true;
     rpc('venue_booking_cancel', { p_id: b.id, p_based_on: b.version }).then(function (r) {
       if (r.error) { button.disabled = false; toast(r.error.message); return; }
@@ -606,7 +656,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 
   function bookingItem(b) {
     var zone = tz();
-    var s = new Date(b.startsAt), e = new Date(b.endsAt), from = new Date(b.boardFrom);
+    var s = new Date(b.startsAt), e = new Date(b.endsAt), from = new Date(b.darts === false ? b.startsAt : b.boardFrom);
     var now = Date.now();
     var li = document.createElement('li');
     li.className = 'bk' + (b.cancelledAt ? ' cancelled' : '');
@@ -623,7 +673,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     top.appendChild(date); top.appendChild(chip);
     var name = document.createElement('span'); name.className = 'name'; name.textContent = b.clientName;
     var meta = document.createElement('div'); meta.className = 'meta';
-    var lines = [money(b.priceMinor) + (b.priceMinor ? ' (venue collects)' : '') + ' · board switches at ' + hm(from, zone)];
+    var lines = [b.darts === false ? 'No darts · the board stays on paid games'
+      : 'Darts included · ' + money(b.priceMinor) + (b.priceMinor ? ' (venue collects)' : '') + ' · board switches at ' + hm(from, zone)];
     if (b.createdBy) lines.push('Booked by ' + b.createdBy + (b.updatedBy ? ', last changed by ' + b.updatedBy : ''));
     if (b.cancelledBy) lines.push('Cancelled by ' + b.cancelledBy);
     meta.textContent = lines.join('\n');
@@ -645,7 +696,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       li.appendChild(acts);
     } else if (!b.cancelledAt && now < e.getTime()) {
       var locked = document.createElement('p'); locked.className = 'meta';
-      locked.textContent = 'The board has switched to this party, so it can’t be changed here. Ring Hawktivity if something’s wrong.';
+      locked.textContent = b.darts === false ? 'This booking has started, so it can’t be changed here. Ring Hawktivity if something’s wrong.'
+        : 'The board has switched to this party, so it can’t be changed here. Ring Hawktivity if something’s wrong.';
       li.appendChild(locked);
     }
     return li;
@@ -660,7 +712,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       if (state.editing) stopEdit();
       state.venueId = key; save(PICK_KEY, key); render();
     });
-    $('price-field').hidden = !state.admin;
+    renderDarts();
     $('f-price').placeholder = v ? 'Usual: ' + (v.hourMinor / 100) + ' an hour' : '';
     $('f-date').min = ymd(new Date(), tz());
     if (state.editing && !state.bookings.some(function (b) { return b.id === state.editing.id && b.canEdit; })) stopEdit();
