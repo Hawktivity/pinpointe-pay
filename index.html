@@ -103,6 +103,22 @@ p + p { margin-top: 10px; }
   font-variant-numeric: tabular-nums; letter-spacing: -.01em;
 }
 
+/* ---- a discount code on the quote (Got a Code?, Dec 2026) -------------- */
+/* The board puts a staff or leaflet code's discount into the signed quote. The full price is
+   struck through beside the line that says why, so the smaller figure above reads as a
+   discount and not as a mistake. */
+.disc {
+  margin-top: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  font: 600 14px/1.35 var(--body); color: #9fd8a9;
+}
+.disc s {
+  font: 400 26px/1 var(--display); color: var(--dimmer); letter-spacing: .01em;
+  text-decoration-thickness: 2px; font-variant-numeric: tabular-nums;
+}
+.disc .now { font: 400 26px/1 var(--display); color: #e9e9eb; font-variant-numeric: tabular-nums; }
+.row .v s { color: var(--dimmer); text-decoration-thickness: 2px; }
+.row .k.off { color: #9fd8a9; font-weight: 600; }
+
 /* ---- detail rows ------------------------------------------------------ */
 .rows { display: flex; flex-direction: column; }
 .row {
@@ -240,6 +256,8 @@ button:focus-visible, input:focus-visible {
       <div>
         <div class="amount-label" id="pay-amount-label">To pay</div>
         <div class="amount" id="pay-amount">&mdash;</div>
+        <!-- Only when the quote carries a staff or leaflet code's discount. See showDiscount. -->
+        <div class="disc" id="pay-disc" hidden></div>
       </div>
 
       <div>
@@ -268,6 +286,9 @@ button:focus-visible, input:focus-visible {
         <button class="cta" id="pay-card" hidden>Pay by card</button>
         <button class="ghost" id="pay-share" type="button" hidden>Pay just my share</button>
         <p class="hint" id="split-hint" hidden>Splitting it? Everyone scans the same code on the board and pays their share.</p>
+        <!-- Got a Code? (Dec 2026): staff and leaflet codes are typed on the board, which puts the
+             discount into the code it shows. This page cannot apply one, so it only says where. -->
+        <p class="hint" id="code-hint" hidden>Got a staff or leaflet code? Type it on the board&rsquo;s screen before you pay.</p>
         <div id="pay-notice-slot" hidden></div>
         <!-- An ambassador's own share, covered once a day (25 Nov 2026). Quiet, because almost
              nobody is one; shown only while the programme has ambassadors and this game has a
@@ -315,6 +336,7 @@ button:focus-visible, input:focus-visible {
 
       <div class="rows">
         <div class="row" id="done-board-row" hidden><span class="k">Board</span><span class="v board-v" id="done-board">&mdash;</span></div>
+        <div class="row" id="done-disc-row" hidden><span class="k off" id="done-disc-k">&mdash;</span><span class="v" id="done-disc">&mdash;</span></div>
         <div class="row"><span class="k" id="done-amount-label">Paid</span><span class="v" id="done-amount">&mdash;</span></div>
         <div class="row"><span class="k" id="done-minutes-label">Time bought</span><span class="v" id="done-minutes">&mdash;</span></div>
         <div class="row"><span class="k" id="done-by-label">Paid by</span><span class="v" id="done-by">&mdash;</span></div>
@@ -365,6 +387,7 @@ button:focus-visible, input:focus-visible {
       <div>
         <div class="amount-label" id="share-amount-label">Still to pay</div>
         <div class="amount" id="share-remaining">&mdash;</div>
+        <div class="disc" id="share-disc" hidden></div>
       </div>
 
       <div class="rows">
@@ -458,6 +481,65 @@ button:focus-visible, input:focus-visible {
     return symbol ? symbol + amount : (currency || '') + ' ' + amount;
   }
 
+  // ---------------------------------------------------------------------------
+  // Got a Code? (Dec 2026). A staff or leaflet code is typed on the BOARD, and the board puts
+  // its discount into the signed quote: dc (the claim), fp (the full price, minor units), pct
+  // and dn (the code as shown, "SAM7"), with amt already the discounted price. A quote without
+  // them is exactly the quote it always was, and the page shows it exactly as before.
+  //
+  // Shown only when it agrees with itself and with describe: amt must be fp less pct of it,
+  // rounded half up in whole pennies (the board's and the server's rule), and describe -- which
+  // checks the signature before answering -- must be charging that same amt. Anything else
+  // and the line is left off rather than shown wrong; the price is describe's either way.
+  // ---------------------------------------------------------------------------
+  function discountOf(data) {
+    var c = claimsOf(code);
+    if (!c || !c.dc || typeof c.fp !== 'number' || typeof c.pct !== 'number') return null;
+    if (!(c.pct > 0 && c.pct < 100) || c.fp <= 0) return null;
+    var off = Math.floor((c.fp * c.pct + 50) / 100);
+    var amt = c.fp - off;
+    if (typeof c.amt === 'number' && c.amt !== amt) return null;
+    var charged = data && typeof data.amountMinor === 'number' ? data.amountMinor
+      : session && typeof session.amountMinor === 'number' ? session.amountMinor : null;
+    if (charged !== amt) return null;
+    var shown = String(c.dn || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12);
+    return {
+      fullMinor: c.fp,
+      offMinor: off,
+      amountMinor: amt,
+      percent: c.pct,
+      display: shown,
+      line: c.pct + '% off' + (shown ? ' · code ' + shown : '')
+    };
+  }
+
+  /**
+   * The struck-through full price and "20% off · code SAM7" under a big figure. When the big
+   * figure is what is left of a split rather than the price, the discounted price goes beside
+   * the struck one, so both numbers on the line are prices of the whole game.
+   */
+  function showDiscount(slotId, data, bigIsPrice) {
+    var slot = el(slotId);
+    var d = discountOf(data);
+    slot.textContent = '';
+    slot.hidden = !d;
+    if (!d) return null;
+    var was = document.createElement('s');
+    was.textContent = money(d.fullMinor, data.currency);
+    was.setAttribute('aria-label', 'Full price ' + money(d.fullMinor, data.currency));
+    slot.appendChild(was);
+    if (!bigIsPrice) {
+      var now = document.createElement('span');
+      now.className = 'now';
+      now.textContent = money(d.amountMinor, data.currency);
+      slot.appendChild(now);
+    }
+    var why = document.createElement('span');
+    why.textContent = d.line;
+    slot.appendChild(why);
+    return d;
+  }
+
   function duration(minutes) {
     if (minutes === 60) return '1 hour';
     if (minutes === 90) return '90 min';
@@ -510,14 +592,24 @@ button:focus-visible, input:focus-visible {
   // emailed code there, and nothing is paid. Routing only -- free.html has the code checked
   // before it shows anything, so reading the unverified flag here decides nothing but the page.
   function isFreeCode(value) {
-    if (!value) return false;
+    var claims = claimsOf(value);
+    return !!claims && claims.f === 1;
+  }
+
+  /**
+   * The signed code's payload, read without checking the signature -- or null when it is not
+   * one this page understands. Nothing read from here is shown until describe has answered ok
+   * for the same code, and describe checks the signature first; see discountOf.
+   */
+  function claimsOf(value) {
+    if (!value) return null;
     try {
       var body = value.slice(0, value.lastIndexOf('.')).replace(/-/g, '+').replace(/_/g, '/');
       while (body.length % 4) body += '=';
       var claims = JSON.parse(atob(body));
-      return !!claims && claims.f === 1;
+      return claims && typeof claims === 'object' ? claims : null;
     } catch (e) {
-      return false;  // not a code this check understands: the page goes on as before
+      return null;  // not a code this check understands: the page goes on as before
     }
   }
   if (isFreeCode(code)) {
@@ -712,6 +804,10 @@ button:focus-visible, input:focus-visible {
       ? 'Expired'
       : Math.max(1, Math.round(data.expiresInSeconds / 60)) + ' MIN';
     el('pay-notice-slot').hidden = true;
+    el('code-hint').hidden = true;
+    // A staff or leaflet code's discount, when the board put one into this quote. Redrawn by
+    // arrangeCardButtons and showExpiredSplit when the big figure becomes what is left.
+    showDiscount('pay-disc', data, true);
 
     // Every branch on this page used to test for 'ext' and nothing else, so a join -- which
     // buys ONE SEAT on a session already running and adds no time at all -- was shown the
@@ -898,6 +994,22 @@ button:focus-visible, input:focus-visible {
     el('done-amount-label').textContent = partOfIt ? 'You paid' : 'Paid';
     if (partOfIt) el('done-amount').textContent = money(mine, data.currency);
 
+    // A staff or leaflet code's discount, on the receipt as on the pay screen: the code and the
+    // percent, with the full price struck through (and, for somebody who paid a share, the
+    // discounted price of the whole game beside it). Never on a voucher: that cost nothing.
+    var disc = byVoucher ? null : discountOf(data);
+    el('done-disc-row').hidden = !disc;
+    if (disc) {
+      el('done-disc-k').textContent = disc.line;
+      var cell = el('done-disc');
+      cell.textContent = '';
+      var was = document.createElement('s');
+      was.textContent = money(disc.fullMinor, data.currency);
+      was.setAttribute('aria-label', 'Full price ' + money(disc.fullMinor, data.currency));
+      cell.appendChild(was);
+      if (partOfIt) cell.appendChild(document.createTextNode(' ' + money(disc.amountMinor, data.currency)));
+    }
+
     // Two phones paid the last share at the same moment, and this was the second: the board
     // is running on the first, and this phone's money is going back. Saying "You paid £5.00"
     // here would be true and misleading -- it is the refund they need to hear about.
@@ -982,6 +1094,12 @@ button:focus-visible, input:focus-visible {
       : 'Pay by card here and the board picks it up on its own.');
 
     arrangeCardButtons(data);
+
+    // Staff and leaflet codes are typed on the board, never here (Got a Code?, Dec 2026). Said
+    // once, quietly, for a new game nobody has started paying for and that has no code on it
+    // yet. Not for extra time or a join: a code is for a group's first paid game.
+    el('code-hint').hidden = !(kind === 'new' && !discountOf(data)
+      && !splitFigures(data).started && !el('pay-card').hidden);
   }
 
   /** What a card purchase is for, said first when it is not simply a new session. */
@@ -1088,6 +1206,7 @@ button:focus-visible, input:focus-visible {
       el('pay-paid-row').hidden = false;
       el('pay-paid-label').textContent = f.cover ? 'Covered and paid' : 'Paid so far';
       el('pay-paid').textContent = money(f.paid, currency) + ' of ' + money(f.total, currency);
+      showDiscount('pay-disc', data, false);
 
       el('pay-heading').textContent = 'Pay your share';
       el('pay-blurb').textContent = cardContext(kindOf(data))
@@ -1176,6 +1295,8 @@ button:focus-visible, input:focus-visible {
     el('pay-amount').textContent = money(Math.max(0, f.remaining), data.currency);
     el('pay-paid-row').hidden = f.paid <= 0;
     el('pay-paid').textContent = money(f.paid, data.currency) + ' of ' + money(f.total, data.currency);
+    showDiscount('pay-disc', data, false);
+    el('code-hint').hidden = true;
 
     el('pay-heading').textContent = 'Scan the board again';
     el('pay-blurb').textContent = 'The board makes a fresh code every half hour. What your '
@@ -1199,6 +1320,7 @@ button:focus-visible, input:focus-visible {
     el('pay-card').hidden = true;
     el('pay-share').hidden = true;
     el('split-hint').hidden = true;
+    el('code-hint').hidden = true;
     el('pay-heading').textContent = 'Payment isn’t available';
     el('pay-blurb').textContent = CANNOT_PAY;
   }
@@ -1297,6 +1419,27 @@ button:focus-visible, input:focus-visible {
           payers: session.split ? session.split.payers : 0
         };
         render(session);
+        return;
+      }
+
+      if (data.reason === 'discount_gone') {
+        // The staff or leaflet code on this quote can no longer be used (Got a Code?, Dec 2026):
+        // it was retired, its hold lapsed, or the group has already had a paid game. Tapping
+        // again would only be refused again, so the buttons go; the board has to quote again.
+        // The server's own sentence says why, and is shown as sent.
+        if (slotId === 'share-notice-slot') {
+          el('share-rest').hidden = true;
+        } else {
+          el('pay-card').hidden = true;
+          el('pay-share').hidden = true;
+          el('split-hint').hidden = true;
+          el('code-hint').hidden = true;
+          el('amb-cover').hidden = true;
+          el('pay-heading').textContent = 'Scan the board again';
+          el('pay-blurb').textContent = 'Nothing has been charged.';
+        }
+        notice(slotId, 'That code’s discount has gone',
+          data.message || 'Go back to the board, and scan the new code it shows.', true);
         return;
       }
 
@@ -1404,6 +1547,7 @@ button:focus-visible, input:focus-visible {
     // Said plainly, with nothing to tap: there is nothing left for them to do.
     if (isRefund(data)) {
       splitWatch++;
+      el('share-disc').hidden = true;
       var back = data.share.returnedMinor || mine;
       el('share-amount-label').textContent = 'Going back to your card';
       el('share-remaining').textContent = money(back, data.currency);
@@ -1442,6 +1586,7 @@ button:focus-visible, input:focus-visible {
     el('share-mine').textContent = money(mine, data.currency);
     el('share-progress').textContent =
       money(f.paid, data.currency) + ' of ' + money(f.total, data.currency);
+    showDiscount('share-disc', data, false);
 
     // An ambassador's share: covered, not paid, and said so.
     var covered = data.share && data.share.paidVia === 'ambassador';
@@ -1498,6 +1643,7 @@ button:focus-visible, input:focus-visible {
     el('share-mine-label').textContent = 'Covered';
     el('share-mine').textContent = money(data.share.amountMinor, data.currency);
     el('share-progress-row').hidden = true;
+    el('share-disc').hidden = true;
     el('share-title').textContent = 'Your free share wasn’t used';
     var why = data.share.splitReason;
     el('share-blurb').textContent = (why === 'past_closing'

@@ -47,6 +47,15 @@
  *                 another game (CANCEL, then a new group): it is all going back
  * In the voucher case, RS-LATE-0000 is refused as too late tonight.
  *
+ * Got a Code? (Dec 2026): a staff or leaflet code typed on the board puts its discount into the
+ * signed quote (dc, fp, pct, dn; amt already discounted). Add &disc to any case above and the
+ * mock swaps the &c= code for a payload carrying one, its full price worked back from the
+ * case's amount so describe agrees with it: SAM7 at 20% by default, &disc=EPSOM for a leaflet
+ * code, &pct=25 for another percent. Not on a join, which is never discounted.
+ *   discountgone  a discounted £70 quote whose code went (retired, or the hold lapsed) before
+ *                 the card form opened: create-checkout refuses with discount_gone
+ * e.g. ?mock&c=x&disc  ·  ?mock&c=x&case=split&disc  ·  ?mock&c=x&case=splitpartial&disc=EPSOM
+ *
  * Every describe answer names the board "Metropolis board 1", the way two boards in one venue
  * are told apart (Nov 2026). &board=<name> names it something else; &board= (empty) sends no
  * name, which is what an unnamed board or an older backend answers.
@@ -91,6 +100,30 @@
     : PLACEHOLDER_LOGO;
   var polls = 0;
   var ackPolls = 0;
+
+  // ---- Got a Code? -----------------------------------------------------------------------
+  // The amount describe answers for each case, so the discounted payload's amt matches it.
+  var discounted = params.has('disc') || scenario === 'discountgone';
+  if (discounted && scenario !== 'join') {
+    var CASE_AMOUNT = { ext: 3500, splitcovered: 1000 };
+    var SPLIT_LIKE = ['split', 'splitpartial', 'splitheld', 'sharepaid', 'splitdone', 'splitwhole',
+      'splitexpired', 'sharerefund', 'splitrace', 'splitlate', 'sharelate', 'sharemovedon',
+      'ambassador', 'ambused', 'ambcovered', 'ambcovered8', 'ambreleased'];
+    var amt = CASE_AMOUNT[scenario] || (SPLIT_LIKE.indexOf(scenario) >= 0 ? 2000 : 7000);
+    var pct = Number(params.get('pct')) || 20;
+    // The smallest full price that the board's rule (off = (fp * pct + 50) / 100) brings to amt.
+    var fp = amt;
+    while (fp - Math.floor((fp * pct + 50) / 100) < amt) fp++;
+    var claims = {
+      k: scenario === 'ext' ? 'ext' : 'new', sid: 'mock-session', loc: 'mock-venue', ste: 'mock-lane',
+      amt: amt, dc: '0f6d2c1e-4b7a-4c3e-9a51-6e2f8d0b7a11', fp: fp, pct: pct,
+      dn: (params.get('disc') || 'SAM7').toUpperCase(), iat: Math.floor(Date.now() / 1000), n: 'mock-nonce'
+    };
+    var payload = btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var swapped = new URL(window.location.href);
+    swapped.searchParams.set('c', payload + '.mock-signature');
+    window.history.replaceState(null, '', swapped.toString());
+  }
   // Set once a voucher has been spent, so describe starts reporting that the board picked
   // the session up.
   var unlocked = false;
@@ -376,6 +409,13 @@
     window.checkoutRequests.push(request);
     if (SPLIT_CASES.indexOf(scenario) >= 0) {
       return splitCheckout(request);
+    }
+    if (scenario === 'discountgone') {
+      return later(body({
+        ok: false, reason: 'discount_gone',
+        message: 'The code on this game can’t be used any more. Go back to the board, '
+          + 'clear the code and scan the new QR to pay the full price, or ask at the bar.'
+      }, 409));
     }
     if (scenario === 'cardoff') {
       // The page writes its own words for this refusal whatever the endpoint says; this is
