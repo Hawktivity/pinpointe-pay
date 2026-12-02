@@ -464,7 +464,7 @@ select, .small {
 
   // ---- state --------------------------------------------------------------
   var state = { range: '30d', venue: 'all', tests: false, rows: [], from: null, email: '', loadedAt: null, shown: PAGE, open: {},
-                seesPeople: false, payers: {} };
+                seesPeople: false, payers: {}, events: [], eventBySession: {} };
   try {
     var saved = JSON.parse(localStorage.getItem('hawktivity-dashboard-prefs') || '{}');
     if (['today', '7d', '30d', 'all'].indexOf(saved.range) >= 0) state.range = saved.range;
@@ -546,12 +546,26 @@ select, .small {
     if (MOCK) return Promise.resolve({ data: MOCK.rows(from), error: null });
     return sb.rpc('dashboard_sessions', { p_from: from ? from.toISOString() : null, p_to: null });
   }
+  // Private hire (2 Dec 2026): an evening's fee is on the event, not on its session, which is
+  // £0. A database without dashboard_private_events (or any failure here) means no events:
+  // the sessions still load.
+  function fetchEvents(from) {
+    if (MOCK) return Promise.resolve(MOCK.events ? MOCK.events(from) : []);
+    return sb.rpc('dashboard_private_events', { p_from: from ? from.toISOString() : null, p_to: null })
+      .then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; });
+  }
   function load() {
     if (loading) return;
     loading = true;
     $('refresh').disabled = true;
     var from = rangeFrom(state.range);
-    fetchRows(from).then(function (r) {
+    Promise.all([fetchRows(from), fetchEvents(from)]).then(function (both) {
+      var r = both[0];
+      state.events = both[1];
+      state.eventBySession = {};
+      state.events.forEach(function (ev) {
+        (ev.sessions || []).forEach(function (sid) { state.eventBySession[ev.locationId + '/' + sid] = ev; });
+      });
       loading = false; $('refresh').disabled = false;
       if (r.error) {
         if (r.error.code === '42501') { $('denied-email').textContent = state.email; show('denied'); return; }
@@ -584,12 +598,16 @@ select, .small {
     x.how = !first ? 'none' : (freeTime(first.paidVia) ? 'voucher' : 'card');
     x.paidFor = 0; x.cardMinor = 0; x.voucherMinor = 0; x.refundedMinor = 0; x.minutesBought = 0; x.vouchers = 0;
     x.currency = (first && first.currency) || 'GBP';
+    // A private evening's session: start-event's activation is voucher-shaped (paid_via
+    // voucher, no code). It is not a voucher, and its money is the event's fee.
+    x.privateEvent = (r.sessionId && state.eventBySession[r.locationId + '/' + r.sessionId]) || null;
     acts.forEach(function (a) {
+      a.privateEvent = !!x.privateEvent && a.paidVia === 'voucher' && !a.voucher;
       if (a.kind === 'new' || a.kind === 'join') x.paidFor += a.players || 0;
       if (a.kind === 'new' || a.kind === 'ext') x.minutesBought += a.minutes || 0;
       // An ambassador's covered share (compMinor, 25 Nov 2026) is part of the price nobody paid.
       if (a.paidVia === 'card') x.cardMinor += (a.priceMinor || 0) - (a.compMinor || 0);
-      if (a.paidVia === 'voucher') { x.voucherMinor += a.priceMinor || 0; x.vouchers++; }
+      if (a.paidVia === 'voucher' && !a.privateEvent) { x.voucherMinor += a.priceMinor || 0; x.vouchers++; }
       x.refundedMinor += a.refundedMinor || 0;
     });
     // People: those who threw in a game. A guest can register and never play, so the
@@ -622,6 +640,13 @@ select, .small {
   function visible() {
     return state.rows.filter(function (r) {
       return (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue);
+    });
+  }
+
+  // Events have no test flag of their own: a £0 evening adds nothing to the money anyway.
+  function visibleEvents() {
+    return (state.events || []).filter(function (ev) {
+      return state.venue === 'all' || ev.locationId === state.venue;
     });
   }
 
@@ -672,13 +697,21 @@ select, .small {
       r.gameCounts.forEach(function (g) { gameTotals[g[0]] = (gameTotals[g[0]] || 0) + g[1]; });
     });
     var top = Object.keys(gameTotals).sort(function (a, b) { return gameTotals[b] - gameTotals[a]; })[0];
+    // Private hire: each evening's fee once, gross (a venue's share is settled outside), for
+    // the venue picked. Shown in Takings beside card sales, so all the money is in one place.
+    var hire = visibleEvents().filter(function (ev) { return ev.priceMinor > 0; });
+    var hireMinor = hire.reduce(function (s, ev) { return s + ev.priceMinor; }, 0);
+    var cardSub = t.refunded ? money(t.refunded, t.currency) + ' of overpaid shares refunded' : (t.card ? 'avg ' + money(Math.round(t.cardMinor / Math.max(1, t.card)), t.currency) + ' a card session' : 'No card sales');
     var tiles = $('tiles');
     tiles.replaceChildren(
       tile('Sessions', compact(t.sessions),
         [t.card && t.card + ' card', t.voucher && t.voucher + ' voucher', t.none && t.none + ' no payment'].filter(Boolean).join(' · ') || 'None in this period'),
       tile('People played', compact(t.people), t.under18 ? plural(t.under18, 'under 18', 'under 18') : (t.sessions ? 'avg ' + (t.people / t.sessions).toFixed(1) + ' a session' : '')),
-      tile('Card takings', money(t.cardMinor, t.currency),
-        t.refunded ? money(t.refunded, t.currency) + ' of overpaid shares refunded' : (t.card ? 'avg ' + money(Math.round(t.cardMinor / Math.max(1, t.card)), t.currency) + ' a card session' : 'No card sales')),
+      hireMinor
+        ? tile('Takings', money(t.cardMinor + hireMinor, t.currency),
+            money(t.cardMinor, t.currency) + ' card · ' + money(hireMinor, t.currency) + ' private hire ('
+            + hire.map(function (ev) { return ev.venue + ' ' + fmtShort.format(new Date(ev.startsAt)); }).join(', ') + ')')
+        : tile('Card takings', money(t.cardMinor, t.currency), cardSub),
       tile('Vouchers used', compact(t.vouchersUsed), t.vouchersUsed ? 'worth ' + money(t.voucherMinor, t.currency) + ', no money taken' : 'None used'),
       tile('Games played', compact(t.games), top ? 'Most played: ' + top : ''),
       tile('Time on the board', hoursShort(t.playMin), t.timed ? 'avg ' + mins(Math.round(t.playMin / t.timed)) + ' a session' : '')
@@ -843,6 +876,7 @@ select, .small {
 
   // What one activation was, in a few words.
   function actLabel(a) {
+    if (a.privateEvent) return 'Private event · ' + mins(a.minutes);
     if (a.kind === 'new' && a.paidVia === 'free') return 'Free minutes · ' + mins(a.minutes);
     if (a.kind === 'new') return a.paidVia === 'voucher' ? 'Voucher · ' + mins(a.minutes) : 'Card · ' + mins(a.minutes);
     if (a.kind === 'ext') return '+' + mins(a.minutes) + ' · ' + (a.paidVia === 'voucher' ? 'voucher' : 'card');
@@ -863,6 +897,14 @@ select, .small {
     }
     rows.slice(0, state.shown).forEach(function (r) { list.append(sessionRow(r)); });
     $('more').hidden = rows.length <= state.shown;
+  }
+
+  // The evening's fee, said once on its session: it is counted in Takings, not here.
+  function privateEventLine(ev) {
+    var who = ev.client && ev.client !== 'everyone' ? ev.client + ', ' : '';
+    return 'Private event (' + who + time(new Date(ev.startsAt)) + '–' + time(new Date(ev.endsAt)) + ')'
+      + (ev.priceMinor ? ': ' + money(ev.priceMinor, ev.currency) + ' fee'
+         + (ev.collectedBy === 'venue' ? ', collected by the venue' : '') : '');
   }
 
   function sessionKey(r) { return r.suiteRowId + '/' + (r.sessionId || r.startedAt); }
@@ -910,7 +952,8 @@ select, .small {
       h('div', { class: 'money' },
         h('span', { class: 'col-label', text: 'Paid' }),
         h('span', { text: money(r.cardMinor, r.currency) }),
-        r.voucherMinor ? h('div', { class: 'muted', text: money(r.voucherMinor, r.currency) + ' voucher' }) : null),
+        r.voucherMinor ? h('div', { class: 'muted', text: money(r.voucherMinor, r.currency) + ' voucher' }) : null,
+        r.privateEvent ? h('div', { class: 'muted', text: privateEventLine(r.privateEvent) }) : null),
       h('div', { class: 'games' },
         h('span', { class: 'col-label', text: 'Games' }),
         h('span', { class: 'games-text', text: gamesText })),
@@ -961,6 +1004,7 @@ select, .small {
         h('td', null, h('div', { text: actLabel(a) + ' · ' + plural(a.players, 'player') }),
           notes.length ? h('div', { class: 'muted', text: notes.join(' · ') }) : null, paidBy),
         h('td', { class: 'num', text: a.paidVia === 'free' ? '£0 (free minutes)'
+          : a.privateEvent ? '£0 (on the event)'
           : a.paidVia === 'voucher' ? '£0 (' + money(a.priceMinor, a.currency) + ')'
           : a.compMinor ? money(a.priceMinor - a.compMinor, a.currency) + ' (' + money(a.priceMinor, a.currency) + ')'
           : money(a.priceMinor, a.currency) }));
