@@ -1081,7 +1081,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       heading.textContent = 'You’re in the queue, ' + data.firstName;
       big.className = 'queue-big wait';
       big.textContent = data.ahead === 1 ? '1 ahead' : data.ahead + ' ahead';
-      text.textContent = 'About ' + (data.ahead * 6) + ' minutes. Stay close to the board: miss your call and you go to the back, once.';
+      text.textContent = 'About ' + (data.ahead * 6) + ' minutes. Stay close to the board: not there when you’re called and you lose your place (your money comes back).';
     } else if (data.status === 'queued' || data.status === 'called') {
       heading.textContent = data.status === 'called' ? 'Your go, ' + data.firstName + '!' : 'You’re next, ' + data.firstName;
       big.textContent = data.status === 'called' ? 'GO!' : 'NEXT';
