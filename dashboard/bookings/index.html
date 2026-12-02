@@ -536,7 +536,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       $('s-board-name').textContent = 'Normal paid games';
       $('s-board-line').textContent = 'Your party pays at the board, like anyone';
       $('s-text').textContent = 'Paid games must finish by ' + hm(t.start, tz()) + ', so nobody can start a game that runs into your booking. ' +
-        'In the last half hour before, the board says darts have finished for tonight; it opens again at ' + hm(t.start, tz()) + '.';
+        'In the last half hour before, the board takes no new games; it opens again at ' + hm(t.start, tz()) + '.';
       $('summary').hidden = false;
       return;
     }
