@@ -115,6 +115,29 @@
       }) : []
     });
   }
+  // A private evening (2 Dec 2026): one session for the night, a voucher-shaped GBP 0 activation
+  // with no code, and the fee on the event, collected by the venue.
+  var evStart = new Date(now - 5 * 864e5); evStart.setUTCHours(19, 30, 0, 0);
+  var evEnd = new Date(evStart.getTime() + 3 * 3600e3);
+  var evGames = [];
+  for (var g = 0; g < 9; g++) {
+    evGames.push({ typeId: pick(GAMES), startedAt: new Date(evStart.getTime() + (45 + g * 15) * 60e3).toISOString(),
+      completed: true, seconds: 600, rounds: 6, players: 4 });
+  }
+  rows.push({
+    sessionId: 'SMOCKEVENT', suiteRowId: 'mock-met-1', board: 'Metropolis board 1 (PC2)', venue: 'Metropolis Epsom',
+    locationId: 'mock-met', startedAt: new Date(evStart.getTime() + 45 * 60e3).toISOString(),
+    boardStartedAt: new Date(evStart.getTime() + 45 * 60e3).toISOString(), boardEndedAt: evEnd.toISOString(),
+    uploaded: true, isTest: false,
+    activations: [{ kind: 'new', paidVia: 'voucher', at: new Date(evStart.getTime() + 45 * 60e3).toISOString(), players: 1,
+      minutes: 135, priceMinor: 0, currency: 'GBP', isTest: false, acked: true, voucher: null, sharesPaid: 0, refundedMinor: 0 }],
+    guests: { registered: 14, registeredUnder18: 0, played: 12, playedUnder18: 0, remembered: 0 },
+    games: evGames, people: []
+  });
+  var events = [{ id: 'mock-event-1', locationId: 'mock-met', venue: 'Metropolis Epsom', client: 'everyone',
+    startsAt: evStart.toISOString(), endsAt: evEnd.toISOString(), priceMinor: 30000, currency: 'GBP',
+    collectedBy: 'venue', sessions: ['SMOCKEVENT'] }];
+
   rows.forEach(function (r) { r.clipsEmailsSent = r.people.filter(function (p) { return p.clipsEmail; }).length; });
   rows.sort(function (a, b) { return b.startedAt < a.startedAt ? -1 : 1; });
 
@@ -131,6 +154,9 @@
     },
     rows: function (from) {
       return JSON.parse(JSON.stringify(rows.filter(function (r) { return !from || new Date(r.startedAt) >= from; })));
+    },
+    events: function (from) {
+      return JSON.parse(JSON.stringify(events.filter(function (e) { return !from || new Date(e.startsAt) >= from; })));
     }
   };
 })();
