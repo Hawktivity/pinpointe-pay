@@ -294,6 +294,7 @@ select, .small {
         <a id="prices-link" class="link" href="prices/" hidden>Prices</a>
         <a id="ambassadors-link" class="link" href="ambassadors/" hidden>Ambassadors</a>
         <a id="bookings-link" class="link" href="bookings/" hidden>Bookings</a>
+        <a id="venue-link" class="link" href="venue/" hidden>Venue view</a>
         <button id="signout" class="link" type="button">Sign out</button>
       </div>
     </header>
@@ -1145,6 +1146,9 @@ select, .small {
     // Board bookings (venue_bookings(): every venue for hawktivity.com).
     $('bookings-link').hidden = $('prices-link').hidden;
     if (MOCK) $('bookings-link').href = 'bookings/?mock&as=admin';
+    // What a venue sees of its own darts (venue_report(): every venue for hawktivity.com).
+    $('venue-link').hidden = $('prices-link').hidden;
+    if (MOCK) $('venue-link').href = 'venue/?mock&as=admin';
     if (CFG.environment && CFG.environment !== 'prod') { $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false; }
     show('app');
     if (!entered) {

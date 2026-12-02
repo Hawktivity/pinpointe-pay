@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Your darts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   The venue's own view of its darts (Richard, 2 Dec 2026). Ruth at Metropolis
+   sees lots of people playing and can't tell who paid; this page shows her
+   own venue only: every session, whether it was paid (and what), free (and
+   why), or a booked function; the takings and her venue's share; and the
+   bookings coming up.
+
+   One call, venue_report() (pinpointe-supabase 20261202200000), decides who
+   sees which venue and hands back only what a venue may see: no guest names
+   or contact details, no Stripe ids, no voucher codes, no other venue.
+
+   Sign-in is the bookings page's: venue people get a link emailed to them
+   (Edge Function venue-bookings), Hawktivity people use Google, and both share
+   the dashboard's login key, so signing in on one page signs in on the other.
+   Nothing on this page is a security boundary.
+
+   Same palette as the bookings and staff voucher pages. Single dark theme on
+   purpose.
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a; --ink-2: #1b1b22; --ink-3: #24242c; --line: #2c2c34;
+  --brick: #a8433f; --brick-lit: #c0504b;
+  --go: #3e9b4f; --go-deep: #2f7a3d; --warn: #d08a2c; --sky: #2f6f8f;
+  --paper: #f0f0f2; --dim: #9b9ba4; --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background-color: var(--ink);
+  background-image: linear-gradient(168deg, #17171d 0%, #101015 100%); background-attachment: fixed;
+  color: var(--paper); font-family: var(--body); -webkit-font-smoothing: antialiased;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.shell {
+  max-width: 640px; margin: 0 auto; padding-block: 22px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.view { display: flex; flex-direction: column; gap: 26px; }
+.center { text-align: center; color: var(--dim); padding-top: 18vh; font-size: 14px; }
+.eyebrow {
+  font: 600 11px/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dimmer);
+  display: flex; align-items: center; gap: 10px;
+}
+.envtag { font: 600 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); background: var(--warn); border-radius: 4px; padding: 3px 6px; }
+h1 { font: 400 42px/1.02 var(--display); text-transform: uppercase; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+h2 {
+  font: 600 11px/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin: 0;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+}
+p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--dim); max-width: 62ch; }
+b { color: var(--paper); font-weight: 600; }
+.head { display: flex; flex-direction: column; gap: 10px; }
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.primary {
+  width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: var(--brick); color: #fff;
+  font: 600 15px/1 var(--body); letter-spacing: .04em; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+}
+.primary:hover { background: var(--brick-lit); }
+.primary:disabled { opacity: .55; cursor: default; }
+.secondary {
+  width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink-3); color: var(--paper);
+  font: 600 14px/1 var(--body); display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+}
+.secondary svg { width: 18px; height: 18px; background: #fff; border-radius: 50%; padding: 2px; }
+.link {
+  background: none; border: 0; padding: 8px 0; font: 500 13px/1 var(--body); color: var(--dim);
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dimmer);
+}
+.link:hover { color: var(--paper); }
+a.link { display: inline-block; }
+.error { color: #f0a29e; font-weight: 500; }
+.ok-note { color: #9fd8aa; font-weight: 500; }
+form.signin { display: flex; flex-direction: column; gap: 10px; }
+form.signin input {
+  width: 100%; min-height: 48px; padding: 0 14px; background: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--paper); font: 500 16px/1 var(--body);
+}
+
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.seg button { min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--dim); font: 600 13px/1.2 var(--body); padding: 6px 8px; }
+.seg button[aria-pressed="true"] { background: var(--ink-3); color: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.period-words { font-size: 13px; color: var(--dimmer); margin-top: -14px; }
+
+/* ---- the figures ----------------------------------------------------------- */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tile.wide { grid-column: 1 / -1; }
+.tile .k { font: 600 10px/1.2 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--dimmer); }
+.tile .v { font: 400 32px/1 var(--display); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.tile .s { font-size: 12.5px; line-height: 1.45; color: var(--dim); }
+.tile.share { border-color: #2f5a3a; background: #17221a; }
+.tile.share .v { color: #bfe8c7; }
+.mix { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--ink-3); gap: 2px; }
+.mix span { display: block; height: 100%; }
+.mix .paid { background: var(--go); }
+.mix .free { background: var(--warn); }
+.mix .function { background: var(--sky); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--dim); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+
+/* ---- lists ------------------------------------------------------------------- */
+section.list { display: flex; flex-direction: column; gap: 12px; }
+.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bk { background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.bk .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.bk .date { font: 600 13px/1.2 var(--body); color: var(--paper); }
+.bk .name { font: 400 22px/1.1 var(--display); text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
+.bk .meta { font-size: 13px; line-height: 1.5; color: var(--dim); }
+.day { display: flex; flex-direction: column; gap: 8px; }
+.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 2px 0; }
+.day-head .d { font: 600 13px/1.2 var(--body); color: var(--paper); white-space: nowrap; }
+.day-head .t { font-size: 12.5px; color: var(--dimmer); text-align: right; }
+.sess { background: var(--ink-2); border: 1px solid var(--line); border-left-width: 4px; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.sess.paid { border-left-color: var(--go); }
+.sess.free, .sess.unpaid { border-left-color: var(--warn); }
+.sess.function { border-left-color: var(--sky); }
+.sess .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.sess .when { font: 600 15px/1.2 var(--body); font-variant-numeric: tabular-nums; }
+.sess .meta { font-size: 13px; line-height: 1.5; color: var(--dim); }
+.sess .pays { font-size: 13px; line-height: 1.5; color: var(--paper); }
+.sess .games { font-size: 12.5px; line-height: 1.45; color: var(--dimmer); }
+.chip { font: 600 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; border-radius: 999px; padding: 5px 8px; white-space: nowrap; background: var(--ink-3); color: var(--dim); }
+.chip.paid { background: var(--go-deep); color: #fff; }
+.chip.free, .chip.unpaid { background: #3a2f1c; color: #f2c37c; }
+.chip.function { background: #1c3340; color: #a9d6ec; }
+.chip.live { background: var(--go-deep); color: #fff; }
+.chip.soon { background: #3a2f1c; color: #f2c37c; }
+.empty { font-size: 14px; color: var(--dimmer); padding: 6px 0; }
+details.more, details.admin { border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); }
+details > summary {
+  list-style: none; cursor: pointer; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font: 600 11px/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dim);
+}
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after { content: "+"; font: 400 20px/1 var(--body); color: var(--dimmer); }
+details[open] > summary::after { content: "–"; }
+.inner { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 12px; }
+.inner dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 13.5px; line-height: 1.45; }
+.inner dt { color: var(--paper); font-weight: 600; white-space: nowrap; }
+.inner dd { margin: 0; color: var(--dim); }
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rows li { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.rows li:first-child { border-top: 1px solid var(--line); }
+.rows .c { font: 500 14px/1.3 var(--body); overflow-wrap: anywhere; }
+.rows .t { display: block; margin-top: 3px; font-size: 12px; color: var(--dimmer); }
+.small { background: var(--ink-3); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: 600 12px/1 var(--body); color: var(--paper); }
+.small[aria-pressed="true"] { background: var(--go-deep); border-color: var(--go-deep); }
+.small:disabled { opacity: .5; cursor: default; }
+
+footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.foot-actions { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+.who-line { font-size: 12px; color: var(--dimmer); overflow-wrap: anywhere; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100% - 32px)); background: var(--paper); color: var(--ink); border-radius: 12px;
+  padding: 14px 16px; font: 500 14px/1.4 var(--body); box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+@media (max-width: 380px) {
+  .tiles { grid-template-columns: 1fr; }
+  h1 { font-size: 36px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+}
+</style>
+</head>
+<body>
+<main class="shell">
+
+  <div id="loading" class="center">Loading&hellip;</div>
+
+  <!-- Signed out --------------------------------------------------------------- -->
+  <section class="view" id="signin" hidden>
+    <div class="head">
+      <div class="eyebrow">Venues only <span class="envtag" data-envtag hidden></span></div>
+      <h1>Your darts</h1>
+      <p>Every game on your darts board: who paid, what was free, your bookings, and your share of the takings. Type the email address GroupDarts set up for you and we’ll email you a link to sign in.</p>
+    </div>
+    <form class="signin" id="signin-form" autocomplete="on" novalidate>
+      <input id="signin-email" type="email" inputmode="email" autocomplete="email" placeholder="Your email address" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+      <button class="primary" id="signin-btn" type="submit">Email me a sign-in link</button>
+    </form>
+    <p id="signin-msg" role="status" hidden></p>
+    <p id="signin-dev" hidden></p>
+    <p id="signin-error" class="error" role="alert" hidden></p>
+    <button id="google-btn" class="secondary" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+      Hawktivity team: sign in with Google
+    </button>
+    <p id="signin-note" hidden>This browser is blocking website data for this page, so it will ask you to sign in each time you open it.</p>
+  </section>
+
+  <!-- Signed in, no venue -------------------------------------------------------- -->
+  <section class="view" id="denied" hidden>
+    <div class="head">
+      <div class="eyebrow">Venues only</div>
+      <h1>Not set up yet</h1>
+      <p><b id="denied-email"></b> can’t see a venue’s darts yet. Ask GroupDarts to turn it on for this address, or sign in with the one they set up for you.</p>
+    </div>
+    <button id="denied-out" class="primary" type="button">Sign in with another address</button>
+  </section>
+
+  <!-- The venue's darts ------------------------------------------------------------ -->
+  <section class="view" id="app" hidden>
+    <div class="head">
+      <div class="eyebrow"><span id="venue-name">Your venue</span><span class="envtag" data-envtag hidden></span></div>
+      <h1>Your darts</h1>
+      <p>Every session on your board, newest first. <b>Green</b> paid us, <b>amber</b> played free, <b>blue</b> was one of your bookings.</p>
+    </div>
+
+    <div class="seg" id="venue-seg" role="group" aria-label="Venue" hidden></div>
+
+    <div class="seg" id="period-seg" role="group" aria-label="Period">
+      <button type="button" data-period="7" aria-pressed="false">Last 7 days</button>
+      <button type="button" data-period="month" aria-pressed="false">This month</button>
+      <button type="button" data-period="last-month" aria-pressed="false">Last month</button>
+    </div>
+    <div class="period-words" id="period-words"></div>
+
+    <div class="tiles">
+      <div class="tile">
+        <span class="k">Takings</span>
+        <span class="v" id="t-takings">£0</span>
+        <span class="s" id="t-takings-s"></span>
+      </div>
+      <div class="tile share" id="t-share-tile" hidden>
+        <span class="k" id="t-share-k">Your share</span>
+        <span class="v" id="t-share">£0</span>
+        <span class="s" id="t-share-s">Paid to you monthly.</span>
+      </div>
+      <div class="tile wide">
+        <span class="k">Sessions</span>
+        <span class="v" id="t-sessions">0</span>
+        <div class="mix" id="t-mix" aria-hidden="true"></div>
+        <div class="legend" id="t-legend"></div>
+      </div>
+    </div>
+
+    <section class="list" id="up-box">
+      <h2>Bookings coming up <a class="link" id="book-link" href="../bookings/" hidden>Book the board</a></h2>
+      <ul class="items" id="upcoming"></ul>
+      <p class="empty" id="up-empty" hidden>No bookings coming up.</p>
+    </section>
+
+    <section class="list">
+      <h2>Sessions <span id="s-count"></span></h2>
+      <div id="days" class="items"></div>
+      <p class="empty" id="s-empty" hidden>No sessions in this period.</p>
+    </section>
+
+    <details class="more">
+      <summary>What the labels mean</summary>
+      <div class="inner">
+        <dl>
+          <dt>Card</dt><dd>Paid on their phone at the board. This is takings.</dd>
+          <dt>Ambassador</dt><dd>Paid by card, with part of it covered by one of our GroupDarts ambassadors. Only the card part is takings.</dd>
+          <dt>Free minutes</dt><dd>Free time a guest earns by giving their email address at the board.</dd>
+          <dt>Free 15</dt><dd>A free 15 minutes for signing up.</dd>
+          <dt>Free code</dt><dd>A free-play code from GroupDarts (launch and promotion codes).</dd>
+          <dt>Booking</dt><dd>One of your bookings with darts: the party played free and you took the darts money up front. We invoice you for it, so it counts in takings on the day of the booking.</dd>
+          <dt>No payment</dt><dd>The board ran without a payment on record, for example staff trying it after closing.</dd>
+        </dl>
+        <p id="share-words" hidden></p>
+      </div>
+    </details>
+
+    <!-- Hawktivity accounts only: who at this venue sees this page. -->
+    <details class="admin" id="admin" hidden>
+      <summary>Who sees this page</summary>
+      <div class="inner">
+        <p>Hawktivity Google accounts see every venue. A venue person sees only their own venue, and only once it’s turned on here. Anyone listed signs in with a link emailed to them; add people on the <a class="link" href="../bookings/">bookings page</a> first.</p>
+        <ul class="rows" id="people"></ul>
+        <p class="empty" id="people-empty" hidden>Nobody at this venue can sign in yet. Add them on the bookings page.</p>
+      </div>
+    </details>
+
+    <footer>
+      <div class="foot-actions">
+        <button class="link" id="refresh" type="button">Refresh</button>
+        <a class="link" id="bookings-foot" href="../bookings/" hidden>Bookings</a>
+        <a class="link" id="team-link" href="../" hidden>Team dashboard</a>
+        <button class="link" id="signout" type="button">Sign out</button>
+      </div>
+      <div class="who-line" id="who-line"></div>
+    </footer>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  var CFG = window.PAY_CONFIG || {};
+  var MOCK = window.VENUE_REPORT_MOCK || null;
+  var PICK_KEY = 'venue-report:venue';
+  var PERIOD_KEY = 'venue-report:period';
+  var EMAIL_KEY = 'venue-bookings:email';
+  var $ = function (id) { return document.getElementById(id); };
+
+  var state = { email: '', admin: false, venues: [], venue: null, data: null, venueId: null, period: '7', people: [], busy: false };
+
+  function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function save(key, value) { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
+
+  var toastTimer = null;
+  function toast(text) {
+    var t = $('toast'); t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  var VIEWS = ['loading', 'signin', 'denied', 'app'];
+  function show(id) { VIEWS.forEach(function (v) { $(v).hidden = v !== id; }); }
+  if (CFG.environment && CFG.environment !== 'prod') {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-envtag]'), function (n) { n.textContent = MOCK ? 'mock' : CFG.environment; n.hidden = false; });
+  }
+  var asked = new URLSearchParams(location.search).get('venue');
+  state.venueId = asked || load(PICK_KEY);
+  state.period = load(PERIOD_KEY) || '7';
+
+  function h(tag, attrs) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k]; else if (k === 'cls') n.className = attrs[k]; else n.setAttribute(k, attrs[k]);
+    });
+    for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c != null) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+    return n;
+  }
+
+  // ---- time in the venue's own zone -------------------------------------------------
+  function tz() { return (state.venue && state.venue.timeZone) || 'Europe/London'; }
+  function parts(date, zone) {
+    var p = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date).forEach(function (x) { p[x.type] = x.value; });
+    return p;
+  }
+  function ymd(date) { var p = parts(date, tz()); return p.year + '-' + p.month + '-' + p.day; }
+  function hm(date) { var p = parts(date, tz()); return p.hour + ':' + p.minute; }
+  function dayWords(date) {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'long' }).format(date).replace(',', '');
+  }
+  function shortDay(date) {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'short' }).format(date).replace(',', '');
+  }
+  // Midnight at the venue on a wall-clock date, as an instant. Two passes settle a clock change.
+  function zonedMidnight(ymdText) {
+    var want = Date.parse(ymdText + 'T00:00:00Z'), t = want;
+    for (var i = 0; i < 2; i++) {
+      var p = parts(new Date(t), tz());
+      t += want - Date.parse(p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':00Z');
+    }
+    return new Date(t);
+  }
+  // The period as [from, to) instants, and in words.
+  function period() {
+    var now = new Date(), today = ymd(now), y = +today.slice(0, 4), m = +today.slice(5, 7);
+    function first(yy, mm) { return yy + '-' + String(mm).padStart(2, '0') + '-01'; }
+    if (state.period === 'month') {
+      return { from: zonedMidnight(first(y, m)), to: null, words: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, 15))) + ' so far' };
+    }
+    if (state.period === 'last-month') {
+      var ly = m === 1 ? y - 1 : y, lm = m === 1 ? 12 : m - 1;
+      return { from: zonedMidnight(first(ly, lm)), to: zonedMidnight(first(y, m)),
+               words: new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(Date.UTC(ly, lm - 1, 15))) };
+    }
+    var d = new Date(Date.parse(today + 'T12:00:00Z')); d.setUTCDate(d.getUTCDate() - 6);
+    var from = zonedMidnight(d.toISOString().slice(0, 10));
+    return { from: from, to: null, words: shortDay(from) + ' to today' };
+  }
+
+  function money(minor) {
+    minor = minor || 0;
+    return '£' + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
+  }
+  function lengthWords(mins) {
+    var hh = Math.floor(mins / 60), mm = mins % 60;
+    return (hh ? hh + (hh === 1 ? ' hour' : ' hours') : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '');
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+
+  // The board's GameId -> name, as the team dashboard names them.
+  var GAME_NAMES = {
+    1: 'Zero Hour', 2: '501', 3: '301', 4: 'Kill Shot', 5: 'Roulette', 6: 'Killer',
+    7: 'Warships', 8: 'Hounds & Hares', 9: 'Casual Cricket', 10: 'Around the World',
+    11: 'Snakes & Ladders', 12: 'Smart Arrows', 13: "The Landlord's Tales",
+    14: 'Murder at Last Orders'
+  };
+  function gameName(id) { return GAME_NAMES[id] || 'Darts'; }
+
+  // ---- auth (the bookings page's, same login key) ---------------------------------------
+  var returningFromLink = /(^|[#&?])(access_token|code)=/.test(location.hash + '&' + location.search);
+  var storageWorks = (function () { try { localStorage.setItem('vr-probe', '1'); localStorage.removeItem('vr-probe'); return true; } catch (e) { return false; } })();
+  var sb = null;
+  if (!MOCK && window.supabase && CFG.supabaseUrl) {
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.anonKey, {
+      auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'hawktivity-dashboard-auth' }
+    });
+  }
+  function back() { return location.origin + location.pathname + (asked ? '?venue=' + encodeURIComponent(asked) : ''); }
+  function showSigninError(msg) { var e = $('signin-error'); e.textContent = msg || ''; e.hidden = !msg; }
+
+  $('signin-email').value = load(EMAIL_KEY) || '';
+  $('signin-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var email = $('signin-email').value.trim();
+    showSigninError('');
+    $('signin-msg').hidden = true; $('signin-dev').hidden = true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showSigninError('That email address doesn’t look right.'); return; }
+    save(EMAIL_KEY, email);
+    $('signin-btn').disabled = true;
+    var ask = MOCK ? Promise.resolve(MOCK.link(email)) : fetch(CFG.bookingsUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: CFG.anonKey, authorization: 'Bearer ' + CFG.anonKey },
+      body: JSON.stringify({ action: 'link', email: email, redirectTo: back() })
+    }).then(function (r) { return r.json().catch(function () { return { ok: false }; }); });
+    ask.then(function (answer) {
+      $('signin-btn').disabled = false;
+      if (!answer || !answer.ok) { showSigninError((answer && answer.message) || 'Something went wrong. Try again in a minute.'); return; }
+      $('signin-msg').textContent = (answer.message || 'A sign-in link is on its way.').replace('can book the board', 'is set up');
+      $('signin-msg').className = 'ok-note'; $('signin-msg').hidden = false;
+      // A development backend has no email: it hands the link back, and only this test copy shows it.
+      if (answer.devLink && CFG.environment !== 'prod') {
+        var d = $('signin-dev'); d.textContent = '';
+        d.appendChild(h('a', { cls: 'link', href: answer.devLink, text: 'Dev: open the sign-in link (no email on dev)' }));
+        d.hidden = false;
+      }
+    }, function () {
+      $('signin-btn').disabled = false;
+      showSigninError('Can’t reach the server. Check the connection and try again.');
+    });
+  });
+  $('google-btn').addEventListener('click', function () {
+    if (MOCK) { MOCK.google(); currentUser = 'mock-admin'; state.email = MOCK.email(); enter(); return; }
+    $('google-btn').disabled = true;
+    sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back(), queryParams: { prompt: 'select_account' } } })
+      .then(function (r) { if (r.error) { $('google-btn').disabled = false; showSigninError(r.error.message); } });
+  });
+  function signOut() {
+    state.data = null; state.venues = []; currentUser = null;
+    if (MOCK) { MOCK.signOut(); show('signin'); return Promise.resolve(); }
+    return sb.auth.signOut().then(function () { show('signin'); $('signin-btn').disabled = false; $('google-btn').disabled = false; });
+  }
+
+  var currentUser = null;
+  function onSession(session) {
+    if (location.hash.indexOf('access_token') >= 0) history.replaceState(null, '', location.pathname + location.search);
+    if (!session) {
+      currentUser = null;
+      show('signin');
+      if (returningFromLink) showSigninError('You were signed in, but this browser did not keep the login. Open the link in Safari or Chrome itself (not inside an email or WhatsApp app), allow website data for this site, then ask for a new link.');
+      returningFromLink = false;
+      $('signin-note').hidden = storageWorks;
+      return;
+    }
+    returningFromLink = false;
+    if (currentUser === session.user.id) return;
+    currentUser = session.user.id;
+    state.email = session.user.email || '';
+    enter();
+  }
+
+  // ---- the database --------------------------------------------------------------------
+  function rpc(name, args) {
+    if (MOCK) return Promise.resolve(MOCK.call(name, args || {}));
+    return sb.rpc(name, args || {});
+  }
+
+  function check() {
+    if (state.busy) return Promise.resolve();
+    state.busy = true;
+    var p = period();
+    return rpc('venue_report', { p_location_id: state.venueId || null, p_from: p.from.toISOString(), p_to: p.to ? p.to.toISOString() : null })
+      .then(function (r) {
+        state.busy = false;
+        if (r.error) {
+          // A venue remembered from another login: ask again for the default one.
+          if (r.error.code === '42501' && state.venueId && !asked) { state.venueId = null; save(PICK_KEY, null); return check(); }
+          if (r.error.code === '42501') { deny(); return; }
+          toast('Couldn’t load your darts: ' + r.error.message);
+          return;
+        }
+        var d = r.data || {};
+        state.data = d; state.email = d.email || state.email; state.admin = !!d.admin;
+        state.venues = d.venues || []; state.venue = d.venue || null;
+        state.venueId = state.venue ? state.venue.locationId : null;
+        show('app');
+        render();
+      }, function () { state.busy = false; toast('Can’t reach the server. Check the connection and tap Refresh.'); });
+  }
+  function deny() { $('denied-email').textContent = state.email || 'This login'; show('denied'); }
+  function enter() {
+    show('loading');
+    check().then(function () { if (state.admin && !$('app').hidden) loadPeople(); });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && currentUser && !$('app').hidden) check();
+  });
+
+  // ---- drawing ----------------------------------------------------------------------------
+  var HOW = {
+    card: 'Card', card_part_free: 'Card + ambassador', bar: 'Paid at the bar', free_minutes: 'Free minutes for an email',
+    free_signup: 'Free 15 for signing up', code: 'Free code from GroupDarts', function: 'Your booking', other: 'Other'
+  };
+  // "Card £20, 1 hour" / "Card £12, 30 more min" / "Free minutes for an email, 20 min".
+  function payWords(p) {
+    var how = HOW[p.how] || HOW.other;
+    if (p.how === 'card' || p.how === 'card_part_free' || p.how === 'bar') {
+      how += ' ' + money(p.paidMinor);
+      if (p.refundedMinor) how += ' (' + money(p.refundedMinor) + ' refunded)';
+    }
+    var len = lengthWords(p.minutes || 0);
+    return how + (len ? ', ' + (p.kind === 'ext' ? len + ' more' : len) : '');
+  }
+  function chipFor(s) {
+    if (s.status === 'paid') return h('span', { cls: 'chip paid', text: 'Paid ' + money(s.paidMinor) });
+    if (s.status === 'function') return h('span', { cls: 'chip function', text: 'Booking' });
+    if (s.status === 'unpaid') return h('span', { cls: 'chip unpaid', text: 'No payment' });
+    return h('span', { cls: 'chip free', text: 'Free' });
+  }
+
+  function renderVenues() {
+    var seg = $('venue-seg'); seg.textContent = '';
+    seg.hidden = state.venues.length < 2;
+    state.venues.forEach(function (v) {
+      var b = h('button', { type: 'button', 'aria-pressed': String(v.locationId === state.venueId), text: v.name });
+      b.addEventListener('click', function () {
+        if (v.locationId === state.venueId) return;
+        state.venueId = v.locationId; save(PICK_KEY, v.locationId); asked = null;
+        check().then(function () { if (state.admin) loadPeople(); });
+      });
+      seg.appendChild(b);
+    });
+  }
+  function renderPeriod(p) {
+    Array.prototype.forEach.call($('period-seg').querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-period') === state.period));
+    });
+    $('period-words').textContent = p.words;
+  }
+
+  function renderTotals() {
+    var t = state.data.totals || {}, v = state.venue || {};
+    $('t-takings').textContent = money(t.takingsMinor);
+    var bits = [];
+    bits.push(money(t.cardMinor) + ' by card');
+    if (t.functionFeesMinor) bits.push(money(t.functionFeesMinor) + ' bookings');
+    $('t-takings-s').textContent = bits.join(' · ');
+    var hasShare = t.shareBp != null;
+    $('t-share-tile').hidden = !hasShare;
+    if (hasShare) {
+      var pct = (t.shareBp / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 }) + '%';
+      $('t-share-k').textContent = 'Your ' + pct;
+      $('t-share').textContent = money(t.shareMinor);
+      $('t-share-s').textContent = pct + ' of takings, paid to you monthly.';
+      $('share-words').hidden = false;
+      $('share-words').textContent = 'Your share is ' + pct + ' of all our darts takings at ' + (v.name || 'your venue') +
+        ': card payments at the board (less any refunds) and the darts price of your bookings. Free play earns nothing, so it adds nothing to either figure.';
+    } else {
+      $('share-words').hidden = true;
+    }
+
+    $('t-sessions').textContent = String(t.sessions || 0);
+    var free = t.freeSessions || 0, paid = t.paidSessions || 0, fn = t.functionSessions || 0, all = paid + free + fn;
+    var mix = $('t-mix'); mix.textContent = '';
+    [['paid', paid], ['function', fn], ['free', free]].forEach(function (x) {
+      if (x[1]) { var s = h('span', { cls: x[0] }); s.style.flex = String(x[1]); mix.appendChild(s); }
+    });
+    mix.hidden = !all;
+    var lg = $('t-legend'); lg.textContent = '';
+    function item(cls, text) { var i = h('i'); i.className = ''; i.style.background = cls; lg.appendChild(h('span', null, i, text)); }
+    item('var(--go)', paid + ' paid');
+    item('var(--warn)', free + ' free');
+    if (fn) item('var(--sky)', plural(fn, 'booking session'));
+    lg.appendChild(h('span', { text: plural(t.players || 0, 'player') }));
+  }
+
+  function renderBookings() {
+    var list = $('upcoming'); list.textContent = '';
+    var now = Date.now();
+    var up = (state.data.bookings || []).filter(function (b) { return Date.parse(b.endsAt) > now; });
+    up.forEach(function (b) {
+      var s = new Date(b.startsAt), e = new Date(b.endsAt);
+      var live = Date.parse(b.startsAt) <= now;
+      var chip = live ? h('span', { cls: 'chip live', text: 'On now' })
+                      : (ymd(s) === ymd(new Date()) ? h('span', { cls: 'chip soon', text: 'Today' }) : null);
+      var meta = b.darts
+        ? 'Darts included · the board switches to the party at ' + hm(new Date(b.boardFrom)) + (b.priceMinor ? ' · ' + money(b.priceMinor) + ' darts' : ' · free darts')
+        : 'Venue booked, no darts · the board stays on normal paid games';
+      list.appendChild(h('li', { cls: 'bk' },
+        h('div', { cls: 'top' }, h('span', { cls: 'date', text: shortDay(s) + ', ' + hm(s) + '–' + hm(e) }), chip),
+        h('div', { cls: 'name', text: b.clientName }),
+        h('div', { cls: 'meta', text: meta })));
+    });
+    $('up-empty').hidden = up.length > 0;
+    var takes = !!(state.venue && state.venue.takesBookings);
+    $('book-link').hidden = !takes; $('bookings-foot').hidden = !takes;
+    var qsv = state.admin && state.venueId ? '?venue=' + encodeURIComponent(state.venueId) : '';
+    $('book-link').href = '../bookings/' + (MOCK ? '?mock&as=' + (state.admin ? 'admin' : 'venue') : qsv);
+    $('bookings-foot').href = $('book-link').href;
+  }
+
+  function renderSessions() {
+    var box = $('days'); box.textContent = '';
+    var sessions = state.data.sessions || [];
+    var bookings = {};
+    (state.data.bookings || []).forEach(function (b) { bookings[b.id] = b; });
+    var byDay = [], index = {};
+    sessions.forEach(function (s) {
+      var k = ymd(new Date(s.startedAt));
+      if (!(k in index)) { index[k] = byDay.length; byDay.push({ key: k, at: new Date(s.startedAt), list: [] }); }
+      byDay[index[k]].list.push(s);
+    });
+    byDay.forEach(function (d) {
+      var paid = d.list.reduce(function (a, s) { return a + (s.paidMinor || 0); }, 0);
+      var players = d.list.reduce(function (a, s) { return a + (s.players || 0); }, 0);
+      var day = h('div', { cls: 'day' },
+        h('div', { cls: 'day-head' },
+          h('span', { cls: 'd', text: dayWords(d.at) }),
+          h('span', { cls: 't', text: plural(d.list.length, 'session') + ' · ' + plural(players, 'player') + ' · ' + money(paid) + ' card' })));
+      d.list.forEach(function (s) {
+        var start = new Date(s.startedAt);
+        var end = s.endedAt ? new Date(s.endedAt) : null;
+        var when = hm(start) + (end ? '–' + hm(end) : '');
+        var metaBits = [plural(s.players || 0, 'player')];
+        if (s.minutes) metaBits.push(lengthWords(s.minutes));
+        if (state.venues.length && s.board && (state.data.sessions || []).some(function (x) { return x.board !== s.board; })) metaBits.push(s.board);
+        var bk = s.eventId ? bookings[s.eventId] : null;
+        if (bk) metaBits.push(bk.clientName);
+        var pays = (s.payments || []).map(payWords);
+        var games = {};
+        (s.games || []).forEach(function (g) { var n = gameName(g.typeId); games[n] = (games[n] || 0) + 1; });
+        var gameText = Object.keys(games).map(function (n) { return games[n] > 1 ? n + ' ×' + games[n] : n; }).join(', ');
+        day.appendChild(h('div', { cls: 'sess ' + s.status },
+          h('div', { cls: 'top' }, h('span', { cls: 'when', text: when }), chipFor(s)),
+          h('div', { cls: 'meta', text: metaBits.join(' · ') }),
+          pays.length ? h('div', { cls: 'pays', text: pays.join(' · ') })
+                      : h('div', { cls: 'pays', text: 'No payment on record' }),
+          gameText ? h('div', { cls: 'games', text: gameText }) : null));
+      });
+      box.appendChild(day);
+    });
+    $('s-empty').hidden = sessions.length > 0;
+    $('s-count').textContent = sessions.length ? String(sessions.length) : '';
+  }
+
+  function render() {
+    var v = state.venue || {};
+    $('venue-name').textContent = v.name || 'Your venue';
+    document.title = (v.name ? v.name + ' · ' : '') + 'Your darts';
+    renderVenues();
+    renderPeriod(period());
+    renderTotals();
+    renderBookings();
+    renderSessions();
+    $('admin').hidden = !state.admin;
+    $('team-link').hidden = !state.admin;
+    if (MOCK) $('team-link').href = '../?mock';
+    $('who-line').textContent = 'Signed in as ' + state.email + (state.admin ? ' (Hawktivity: every venue)' : '');
+  }
+
+  $('period-seg').addEventListener('click', function (event) {
+    var b = event.target.closest('button[data-period]');
+    if (!b || b.getAttribute('data-period') === state.period) return;
+    state.period = b.getAttribute('data-period'); save(PERIOD_KEY, state.period);
+    renderPeriod(period());
+    check();
+  });
+
+  // ---- who sees it (Hawktivity only) ---------------------------------------------------------
+  function loadPeople() {
+    if (!state.admin || !state.venueId) return;
+    rpc('venue_report_people', { p_location_id: state.venueId }).then(function (r) {
+      if (r.error) { toast('Couldn’t load who sees this page: ' + r.error.message); return; }
+      state.people = r.data || []; renderPeople();
+    });
+  }
+  function renderPeople() {
+    var list = $('people'); list.textContent = '';
+    state.people.forEach(function (p) {
+      var btn = h('button', { cls: 'small', type: 'button', 'aria-pressed': String(!!p.seesReport), text: p.seesReport ? 'Sees this' : 'Turn on' });
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        rpc('venue_report_access_set', { p_email: p.email, p_location_id: state.venueId, p_on: !p.seesReport }).then(function (r) {
+          btn.disabled = false;
+          if (r.error) { toast(r.error.message); return; }
+          state.people = r.data || []; renderPeople();
+          var now = state.people.filter(function (x) { return x.email === p.email; })[0];
+          toast(p.email + (now && now.seesReport ? ' now sees ' : ' no longer sees ') + ((state.venue && state.venue.name) || 'this venue') + '’s darts.');
+        });
+      });
+      list.appendChild(h('li', null,
+        h('div', { cls: 'c' }, p.email, h('span', { cls: 't', text: p.note || (p.seesReport ? 'Sees sessions and takings' : 'Can book only') })),
+        btn));
+    });
+    $('people-empty').hidden = state.people.length > 0;
+  }
+
+  $('refresh').addEventListener('click', function () { check(); });
+  $('signout').addEventListener('click', signOut);
+  $('denied-out').addEventListener('click', signOut);
+
+  // An error coming back from the link or Google lands in the address bar.
+  var qs = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, ''));
+  if (qs.get('error_description') || qs.get('error')) {
+    var why = qs.get('error_description') || qs.get('error');
+    showSigninError(/expired|invalid/i.test(why)
+      ? 'That sign-in link has expired or was used already. Ask for a new one below.'
+      : 'Sign-in failed: ' + why);
+    history.replaceState(null, '', location.pathname + (asked ? '?venue=' + encodeURIComponent(asked) : ''));
+    returningFromLink = false;
+  }
+
+  if (MOCK) {
+    if (MOCK.signedIn()) { currentUser = 'mock'; state.email = MOCK.email(); enter(); } else show('signin');
+  } else if (!sb) {
+    show('signin');
+    showSigninError('This copy of the page has no database to talk to.');
+    $('signin-btn').disabled = true; $('google-btn').disabled = true;
+  } else {
+    sb.auth.onAuthStateChange(function (event, session) { setTimeout(function () { onSession(session); }, 0); });
+  }
+})();
+</script>
+</body>
+</html>
