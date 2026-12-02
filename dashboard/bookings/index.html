@@ -511,12 +511,13 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     $('s-board-name').textContent = name ? 'Welcome, ' + name : 'Welcome';
     $('s-board-line').textContent = 'Darts are free tonight until ' + hm(t.end, tz());
     $('s-text').textContent = 'Paid games must finish by ' + hm(cut, tz()) + ', so nobody new can start a game that runs into your booking. ' +
-      'After ' + hm(t.end, tz()) + ' the board takes paid games again until closing.';
+      'After ' + hm(t.end, tz()) + ' the board goes back to normal.';
     $('summary').hidden = false;
   }
-  ['f-name', 'f-date', 'f-from', 'f-until', 'f-price'].forEach(function (id) { $(id).addEventListener('input', renderSummary); });
-
   function formError(msg) { var e = $('form-error'); e.textContent = msg || ''; e.hidden = !msg; }
+  ['f-name', 'f-date', 'f-from', 'f-until', 'f-price'].forEach(function (id) {
+    $(id).addEventListener('input', function () { formError(''); renderSummary(); });
+  });
 
   function startEdit(b) {
     state.editing = b;
