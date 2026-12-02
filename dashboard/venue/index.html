@@ -642,12 +642,14 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       var day = h('div', { cls: 'day' },
         h('div', { cls: 'day-head' },
           h('span', { cls: 'd', text: dayWords(d.at) }),
-          h('span', { cls: 't', text: plural(d.list.length, 'session') + ' · ' + plural(players, 'player') + ' · ' + money(paid) + ' card' })));
+          h('span', { cls: 't', text: [plural(d.list.length, 'session'), players ? plural(players, 'player') : null, paid ? money(paid) + ' card' : null]
+                                        .filter(Boolean).join(' · ') })));
       d.list.forEach(function (s) {
         var start = new Date(s.startedAt);
         var end = s.endedAt ? new Date(s.endedAt) : null;
         var when = hm(start) + (end ? '–' + hm(end) : '');
-        var metaBits = [plural(s.players || 0, 'player')];
+        // A session the board uploaded with nobody signed in has no count: say nothing rather than 0.
+        var metaBits = s.players ? [plural(s.players, 'player')] : [];
         if (s.minutes) metaBits.push(lengthWords(s.minutes));
         if (state.venues.length && s.board && (state.data.sessions || []).some(function (x) { return x.board !== s.board; })) metaBits.push(s.board);
         var bk = s.eventId ? bookings[s.eventId] : null;
@@ -658,7 +660,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
         var gameText = Object.keys(games).map(function (n) { return games[n] > 1 ? n + ' ×' + games[n] : n; }).join(', ');
         day.appendChild(h('div', { cls: 'sess ' + s.status },
           h('div', { cls: 'top' }, h('span', { cls: 'when', text: when }), chipFor(s)),
-          h('div', { cls: 'meta', text: metaBits.join(' · ') }),
+          metaBits.length ? h('div', { cls: 'meta', text: metaBits.join(' · ') }) : null,
           pays.length ? h('div', { cls: 'pays', text: pays.join(' · ') })
                       : h('div', { cls: 'pays', text: 'No payment on record' }),
           gameText ? h('div', { cls: 'games', text: gameText }) : null));
