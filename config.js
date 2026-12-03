@@ -83,6 +83,10 @@
     // phone; the dashboard invites them. See supabase/functions/ambassador.
     ambassadorUrl: project.url ? project.url + '/functions/v1/ambassador' : '',
 
+    // Venue bookings (2 Dec 2026): dashboard/bookings/ asks it to email a venue person a sign-in
+    // link. The bookings themselves are RPCs made with that person's own login.
+    bookingsUrl: project.url ? project.url + '/functions/v1/venue-bookings' : '',
+
     // The project itself, for pages that sign in rather than call one function: the staff
     // dashboard (dashboard/) signs Hawktivity people in with Google through Supabase Auth.
     supabaseUrl: project.url,
