@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Staff access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   Staff access (3 Dec 2026): let staff reach a board's desktop -- Camera setup, Calibrate
+   board, Back to darts -- for 30 minutes at a time.
+
+   Why: on 2 Dec guests at Metropolis swiped three fingers over the game to the desktop's dock,
+   tapped the calibration icons and left the board closed for 13 hours. The boards now ignore
+   three-finger swipes unless access is open here. The board asks once a minute
+   (board/staff-access in pinpointe-board-tools); when the time runs out it blocks the swipe
+   again and, if it was left on the calibration pages, puts the game back by itself.
+
+   Signed in with Google, sharing the sessions dashboard's login. dashboard_staff_access() and
+   dashboard_set_staff_access() answer dashboard_viewer_ok() accounts: hawktivity.com plus the
+   dashboard_viewers list (Brian, Matt). Nothing on this page is a security boundary.
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a;
+  --ink-2: #1b1b22;
+  --ink-3: #24242c;
+  --line: #2c2c34;
+  --brick: #a8433f;
+  --brick-lit: #c0504b;
+  --go: #3e9b4f;
+  --warn: #d08a2c;
+  --paper: #f0f0f2;
+  --dim: #9b9ba4;
+  --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background-color: var(--ink);
+  background-image: linear-gradient(168deg, #17171d 0%, #101015 100%); background-attachment: fixed;
+  color: var(--paper); font-family: var(--body); -webkit-font-smoothing: antialiased;
+}
+.shell { max-width: 640px; margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
+.view { display: flex; flex-direction: column; gap: 24px; }
+.center { text-align: center; color: var(--dim); padding-top: 18vh; font-size: 14px; }
+.eyebrow { font: 600 11px/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dimmer); display: flex; align-items: center; gap: 10px; }
+.envtag { font: 600 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); background: var(--warn); border-radius: 4px; padding: 3px 6px; }
+h1 { font: 400 42px/1.02 var(--display); text-transform: uppercase; margin: 0; letter-spacing: .01em; }
+h2 { font: 600 11px/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin: 0; }
+p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--dim); max-width: 62ch; }
+b { color: var(--paper); font-weight: 600; }
+.head { display: flex; flex-direction: column; gap: 10px; }
+.top-links { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+.primary { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--brick); color: #fff; font: 600 15px/1 var(--body); letter-spacing: .04em; display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+.primary:hover { background: var(--brick-lit); }
+.primary:disabled { opacity: .55; cursor: default; }
+.primary svg { width: 20px; height: 20px; background: #fff; border-radius: 50%; padding: 2px; }
+.link, a.link { background: none; border: 0; padding: 6px 0; font: 500 13px/1 var(--body); color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dimmer); }
+.link:hover { color: var(--paper); }
+.small { background: var(--ink-3); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 14px; font: 600 13px/1 var(--body); color: var(--paper); }
+.small:disabled { opacity: .5; cursor: default; }
+.small.go { background: var(--go); border-color: var(--go); color: #fff; }
+.small.danger { color: #f0a29e; }
+.error { color: #f0a29e; font-weight: 500; }
+.steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--dim); }
+.steps b { color: var(--paper); }
+ul.boards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+ul.boards li { border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); padding: 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: start; }
+ul.boards li.open { border-color: #2f7a3d; }
+.name { font: 600 16px/1.3 var(--body); overflow-wrap: anywhere; }
+.name small { display: block; font: 500 12px/1.4 var(--body); color: var(--dimmer); margin-top: 2px; }
+.chip { font: 600 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; border-radius: 999px; padding: 6px 10px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+.chip.open { color: #bfe6c6; border-color: #2f7a3d; background: #18261b; }
+.state { grid-column: 1 / -1; font-size: 13px; line-height: 1.5; color: var(--dim); }
+.state .left { font: 400 30px/1 var(--display); color: var(--paper); letter-spacing: .02em; display: block; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.state .warn { color: #f3d19a; }
+.actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.empty { color: var(--dimmer); font-size: 13px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100% - 32px)); background: var(--paper); color: var(--ink); border-radius: 12px; padding: 14px 16px; font: 500 14px/1.4 var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+<main class="shell">
+  <div id="loading" class="center">Loading&hellip;</div>
+
+  <section class="view" id="signin" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts</div>
+      <h1>Staff access</h1>
+      <p>Sign in with the Google account you use for the dashboard.</p>
+    </div>
+    <button id="signin-btn" class="primary" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+      Sign in with Google
+    </button>
+    <p id="signin-error" class="error" role="alert" hidden></p>
+  </section>
+
+  <section class="view" id="denied" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts</div>
+      <h1>Not for this account</h1>
+      <p><b id="denied-email"></b> can’t open a board’s desktop. Use your Hawktivity Google account, or ask Richard to add this one.</p>
+    </div>
+    <button id="denied-switch" class="primary" type="button">Use another Google account</button>
+  </section>
+
+  <section class="view" id="app" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts <span id="envtag" class="envtag" hidden></span></div>
+      <h1>Staff access</h1>
+      <p>Guests can’t leave the game: a three-finger swipe does nothing. Open a board here to reach its
+        <b>Camera setup</b>, <b>Calibrate board</b> and <b>Back to darts</b> icons.</p>
+      <ol class="steps">
+        <li>Tap <b>Open for 30 min</b> on the board.</li>
+        <li>Within a minute, swipe three fingers left on the board’s screen. The dock is on the left.</li>
+        <li>When you’re done, tap <b>Back to darts</b> on the board, then <b>Close now</b> here.</li>
+      </ol>
+      <p>Forget, and it closes by itself: the swipe is blocked again and, if the board was left on the
+        calibration pages, the game comes back on its own.</p>
+      <div class="top-links"><a class="link" id="back-link" href="../">Sessions</a></div>
+    </div>
+
+    <ul class="boards" id="boards"></ul>
+    <p class="empty" id="empty" hidden>No boards ask for staff access yet.</p>
+
+    <footer class="top-links">
+      <span id="who-line" class="empty"></span>
+      <button class="link" id="signout" type="button">Sign out</button>
+    </footer>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  var CFG = window.PAY_CONFIG || {};
+  var MOCK = window.ACCESS_MOCK || null;
+  var $ = function (id) { return document.getElementById(id); };
+  // skew: server clock minus this phone's, so the countdown is right on a phone with a wrong clock.
+  var state = { email: '', boards: [], skew: 0, busy: {} };
+
+  var VIEWS = ['loading', 'signin', 'denied', 'app'];
+  function show(id) { VIEWS.forEach(function (v) { $(v).hidden = v !== id; }); }
+
+  var toastTimer = null;
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
+  }
+  function serverNow() { return Date.now() + state.skew; }
+  function clock(iso, tz) {
+    return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz || 'Europe/London' });
+  }
+  function ago(iso) {
+    var s = Math.max(0, Math.round((serverNow() - new Date(iso).getTime()) / 1000));
+    if (s < 90) return s + ' s ago';
+    if (s < 5400) return Math.round(s / 60) + ' min ago';
+    if (s < 172800) return Math.round(s / 3600) + ' h ago';
+    return Math.round(s / 86400) + ' days ago';
+  }
+  function mmss(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function who(email) { return (email || '?').replace(/@.*/, ''); }
+
+  // ---- auth: the dashboard's (Google, implicit flow, shared storage key) ----
+  var sb = null;
+  if (!MOCK && window.supabase && CFG.supabaseUrl) {
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.anonKey, {
+      auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
+              storageKey: 'hawktivity-dashboard-auth' }
+    });
+  }
+  function signIn() {
+    $('signin-btn').disabled = true;
+    sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } }
+    }).then(function (r) {
+      if (r.error) { $('signin-btn').disabled = false; $('signin-error').textContent = r.error.message; $('signin-error').hidden = false; }
+    });
+  }
+  function signOut() {
+    if (MOCK) { show('signin'); return Promise.resolve(); }
+    return sb.auth.signOut().then(function () { show('signin'); $('signin-btn').disabled = false; });
+  }
+
+  var currentUser = null;
+  function onSession(session) {
+    if (location.hash.indexOf('access_token') >= 0) history.replaceState(null, '', location.pathname + location.search);
+    if (!session) { currentUser = null; show('signin'); $('signin-btn').disabled = false; return; }
+    if (currentUser === session.user.id) return;
+    currentUser = session.user.id;
+    state.email = session.user.email || '';
+    load();
+  }
+
+  function rpc(name, args) {
+    if (MOCK) return Promise.resolve(MOCK.call(name, args || {}));
+    return sb.rpc(name, args || {});
+  }
+
+  // ---- the boards ------------------------------------------------------------
+  function load() {
+    return rpc('dashboard_staff_access').then(function (r) {
+      if (r.error) {
+        if (r.error.code === '42501') { $('denied-email').textContent = state.email || 'This account'; show('denied'); return; }
+        throw r.error;
+      }
+      state.boards = r.data || [];
+      if (state.boards.length) state.skew = new Date(state.boards[0].server_now).getTime() - Date.now();
+      $('who-line').textContent = 'Signed in as ' + state.email;
+      if (CFG.environment && CFG.environment !== 'prod') { $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false; }
+      if (MOCK) $('back-link').href = '../?mock';
+      render();
+      show('app');
+    }).catch(function (e) {
+      show('app');
+      toast('Couldn’t load the boards: ' + ((e && e.message) || 'try again'));
+    });
+  }
+
+  // What the board itself last said. It asks once a minute; older than 3 minutes = not asking.
+  function boardLine(b, open) {
+    if (!b.board_seen_at) return { text: 'This board has never asked. It needs the staff-access update before this works.', warn: true };
+    var seenMs = serverNow() - new Date(b.board_seen_at).getTime();
+    if (seenMs > 3 * 60e3) return { text: 'The board last asked ' + ago(b.board_seen_at) + ': it may be off or offline.', warn: true };
+    if (!open) return { text: 'The board is asking every minute.', warn: false };
+    var has = b.board_seen_until && Math.abs(new Date(b.board_seen_until) - new Date(b.open_until)) < 5000;
+    return has ? { text: 'The board has it: swipe three fingers left on its screen.', warn: false }
+               : { text: 'Waiting for the board to pick it up (within a minute)…', warn: false };
+  }
+
+  function render() {
+    var list = $('boards');
+    list.textContent = '';
+    $('empty').hidden = state.boards.length > 0;
+    state.boards.forEach(function (b) {
+      var open = !!b.open_until && new Date(b.open_until).getTime() > serverNow();
+      var li = document.createElement('li');
+      li.className = open ? 'open' : '';
+
+      var name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = b.board;
+      var sub = document.createElement('small');
+      sub.textContent = b.venue || '';
+      name.appendChild(sub);
+
+      var chip = document.createElement('span');
+      chip.className = 'chip' + (open ? ' open' : '');
+      chip.textContent = open ? 'Open' : 'Locked';
+
+      var st = document.createElement('div');
+      st.className = 'state';
+      if (open) {
+        var left = document.createElement('span');
+        left.className = 'left';
+        left.dataset.until = b.open_until;
+        left.textContent = mmss(new Date(b.open_until).getTime() - serverNow());
+        st.appendChild(left);
+        st.appendChild(document.createTextNode('Open until ' + clock(b.open_until, b.time_zone) + ', opened by ' + who(b.opened_by) + '. '));
+      }
+      var line = boardLine(b, open);
+      var span = document.createElement('span');
+      span.className = line.warn ? 'warn' : '';
+      span.textContent = line.text;
+      st.appendChild(span);
+
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+      function button(label, cls, action) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'small ' + cls;
+        btn.textContent = label;
+        btn.disabled = !!state.busy[b.suite_row_id];
+        btn.addEventListener('click', function () { act(b, action); });
+        actions.appendChild(btn);
+      }
+      if (open) {
+        button('+30 min', '', 'extend');
+        button('Close now', 'danger', 'close');
+      } else {
+        button('Open for 30 min', 'go', 'open');
+      }
+
+      li.appendChild(name);
+      li.appendChild(chip);
+      li.appendChild(st);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+  }
+
+  function act(b, action) {
+    if (state.busy[b.suite_row_id]) return;
+    state.busy[b.suite_row_id] = true;
+    render();
+    rpc('dashboard_set_staff_access', { p_suite_row_id: b.suite_row_id, p_action: action }).then(function (r) {
+      if (r.error) throw r.error;
+      toast(action === 'close' ? b.board + ': closed. The swipe is blocked again within a minute.'
+          : action === 'extend' ? b.board + ': 30 more minutes (at most 2 hours from now).'
+          : b.board + ': open for 30 minutes. Swipe three fingers left on its screen within a minute.');
+    }).catch(function (e) {
+      toast('That didn’t work: ' + ((e && e.message) || 'try again'));
+    }).then(function () {
+      delete state.busy[b.suite_row_id];
+      return load();
+    });
+  }
+
+  // The countdown, every second; the boards, every 15 s while the page is in front.
+  setInterval(function () {
+    var expired = false;
+    document.querySelectorAll('[data-until]').forEach(function (el) {
+      var ms = new Date(el.dataset.until).getTime() - serverNow();
+      el.textContent = mmss(ms);
+      if (ms <= 0) expired = true;
+    });
+    if (expired) render();
+  }, 1000);
+  setInterval(function () { if (!document.hidden && !$('app').hidden) load(); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').hidden) load(); });
+
+  $('signin-btn').addEventListener('click', signIn);
+  $('signout').addEventListener('click', signOut);
+  $('denied-switch').addEventListener('click', function () { signOut().then(signIn); });
+
+  if (MOCK) {
+    currentUser = 'mock';
+    state.email = MOCK.email;
+    load();
+  } else if (!sb) {
+    show('signin');
+    $('signin-error').textContent = 'This copy of the page has no database to talk to.';
+    $('signin-error').hidden = false;
+    $('signin-btn').disabled = true;
+  } else {
+    sb.auth.onAuthStateChange(function (event, session) {
+      setTimeout(function () { onSession(session); }, 0);
+    });
+  }
+})();
+</script>
+</body>
+</html>
