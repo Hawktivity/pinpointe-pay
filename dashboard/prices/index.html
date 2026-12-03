@@ -465,7 +465,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     <!-- Free minutes (26 Nov 2026): every adult player's email adds free minutes off-peak. -->
     <section class="card" id="free-card" hidden>
       <div class="card-top"><h2>Free minutes</h2><span class="chip" id="free-chip">Off</span></div>
-      <p class="hint">In these hours every adult player’s email, with the offers box ticked, adds free minutes for their group, up to the most per group. One per email, ever. A lane can start a free session once every two hours. A change reaches the board at its next welcome screen.</p>
+      <p class="hint">In these hours every adult player’s email, with the offers box ticked, adds free minutes for their group, up to the most per group. One per email, ever. After a free go, that lane waits <span id="free-gap">30 minutes</span> from when it ends before the next one, and there is no free go while a group waits in the queue. Everyone whose email counted in a free go has had theirs. A change reaches the board within about five minutes.</p>
       <form class="edit" id="free-form" autocomplete="off" novalidate>
         <div class="radio" role="group" aria-label="Free minutes on or off">
           <label><input type="radio" name="free-on" value="on"> On</label>
@@ -958,6 +958,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     chip.textContent = !row.perEmail ? 'Off' : row.openNow ? 'On now' : 'Off-peak only, not now';
     chip.className = 'chip' + (row.perEmail && row.openNow ? ' live' : '');
     $('free-old').hidden = !row.freeSignupMinutes;
+    // The lane's gap after a free go, as the server counts it: from the END of the go (3 Dec 2026).
+    $('free-gap').textContent = (row.laneGap || 0) + ' minutes';
     // Never refill a form somebody is part-way through for this venue.
     if (free.dirty && free.forVenue === row.locationId) return;
     var hours = simpleHours(row.hours);
