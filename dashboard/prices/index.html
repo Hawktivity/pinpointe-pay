@@ -496,6 +496,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       <div class="foot-actions">
         <button class="link" id="refresh" type="button">Reload</button>
         <a class="link" id="dash-link" href="../">Sessions dashboard</a>
+        <a class="link" id="codes-link" href="../codes/">Codes</a>
         <button class="link" id="signout" type="button">Sign out</button>
       </div>
       <div class="who-line" id="who-line"></div>
@@ -917,6 +918,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false;
     }
     if (MOCK) $('dash-link').href = '../?mock';
+    if (MOCK) $('codes-link').href = '../codes/?mock';
     show('loading');
     fetchPrices();
     fetchFree();
