@@ -122,7 +122,7 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
       <h1>Ambassadors</h1>
       <p>Once a day an ambassador’s own share of a new game is covered, up to £5, while their friends pay the
         rest by card. They have to be 18 or over and use their own phone’s Face ID.</p>
-      <div class="top-links"><a class="link" id="back-link" href="../">Sessions</a></div>
+      <div class="top-links"><a class="link" id="back-link" href="../">Sessions</a><a class="link" id="codes-link" href="../codes/">Codes</a></div>
     </div>
 
     <div class="card">
@@ -242,6 +242,7 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
       $('who-line').textContent = 'Signed in as ' + state.email;
       if (CFG.environment && CFG.environment !== 'prod') { $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false; }
       if (MOCK) $('back-link').href = '../?mock';
+      if (MOCK) $('codes-link').href = '../codes/?mock';
       render();
       show('app');
     }).catch(function (e) {
