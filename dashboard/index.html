@@ -1189,11 +1189,12 @@ select, .small {
     // Likewise ambassadors (dashboard_ambassadors(), ambassador_admin_email()).
     $('ambassadors-link').hidden = $('prices-link').hidden;
     if (MOCK) $('ambassadors-link').href = 'ambassadors/?mock';
-    // Board bookings (venue_bookings(): every venue for hawktivity.com).
-    $('bookings-link').hidden = $('prices-link').hidden;
+    // Board bookings (venue_bookings(): every venue for hawktivity.com AND the dashboard's team
+    // list since 4 Dec 2026, pinpointe-supabase 20261204100000), so everybody who got this far.
+    $('bookings-link').hidden = false;
     if (MOCK) $('bookings-link').href = 'bookings/?mock&as=admin';
-    // What a venue sees of its own darts (venue_report(): every venue for hawktivity.com).
-    $('venue-link').hidden = $('prices-link').hidden;
+    // What a venue sees of its own darts (venue_report(): every venue for the same people).
+    $('venue-link').hidden = false;
     if (MOCK) $('venue-link').href = 'venue/?mock&as=admin';
     // Staff, leaflet and package codes (Got a Code?, Dec 2026). Its functions answer every
     // dashboard viewer (dashboard_viewer_ok()), so the link is for everybody who got this far.
