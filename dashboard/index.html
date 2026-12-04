@@ -209,6 +209,10 @@ select, .small {
 .chip.flag { border-color: #5c4521; color: #f2d3a6; }
 .chip.clips { border-color: #2d4f73; color: #bcd6f2; }
 .chip.clips svg { width: 13px; height: 10px; flex: none; }
+.chip.heard { border-color: #3d5a3a; color: #cfe8c8; }
+.heard-note { margin: 10px 0 0; }
+.charts > .panel.heard-panel { grid-column: 1 / -1; }
+.heard-panel .bar-row { grid-template-columns: minmax(120px, 210px) minmax(0, 1fr); }
 .games-text { color: var(--dim); }
 .chart-note { font-size: 12px; color: var(--dimmer); margin: -4px 0 8px; line-height: 1.4; }
 .chev { color: var(--dimmer); transition: transform .15s; justify-self: end; margin-top: 2px; }
@@ -336,6 +340,12 @@ select, .small {
       <div class="panel">
         <div class="panel-head"><h2>Games played</h2></div>
         <div class="bars" id="games-chart"></div>
+      </div>
+      <div class="panel heard-panel">
+        <div class="panel-head"><h2>How new groups heard</h2></div>
+        <p class="chart-note">"How did you hear about us?", asked once per group at sign-up (Test Plan test 4). A new group is a session that started with a payment, voucher or free minutes; private events are left out.</p>
+        <div class="bars" id="heard-chart"></div>
+        <p class="muted heard-note" id="heard-note"></p>
       </div>
     </div>
 
@@ -678,6 +688,7 @@ select, .small {
     renderTiles(rows);
     renderPerDay(rows);
     renderGames(rows);
+    renderHeard(rows);
     renderList(rows);
     $('privacy-note').hidden = !state.seesPeople;
   }
@@ -858,6 +869,69 @@ select, .small {
     });
   }
 
+  // "How did you hear about us?" (Test Plan test 4, 3 Dec 2026). The same answers, in the same
+  // words, as the phone page and the board.
+  var HEARD = [
+    ['friend', 'A friend'],
+    ['staff', 'Pub staff'],
+    ['leaflet', 'Leaflet, poster or table card'],
+    ['social', 'Instagram, Facebook or TikTok'],
+    ['google', 'Google'],
+    ['saw_board', 'Just saw the board'],
+    ['played_before', "I've played before"]
+  ];
+  function heardLabel(v) {
+    for (var i = 0; i < HEARD.length; i++) { if (HEARD[i][0] === v) return HEARD[i][1]; }
+    return v;
+  }
+  // A new group: a session whose first activation started it (kind new), not a private event.
+  function isNewGroup(r) {
+    return !r.privateEvent && (r.activations || []).some(function (a) { return a.kind === 'new'; });
+  }
+
+  function renderHeard(rows) {
+    var box = $('heard-chart');
+    box.replaceChildren();
+    var groups = rows.filter(isNewGroup);
+    var counts = {}, answered = 0;
+    groups.forEach(function (r) {
+      if (!r.heardFrom) return;
+      counts[r.heardFrom] = (counts[r.heardFrom] || 0) + 1;
+      answered++;
+    });
+    var note = $('heard-note');
+    if (!groups.length) {
+      box.append(h('div', { class: 'empty', text: 'No new groups in this period.' }));
+      note.textContent = '';
+      return;
+    }
+    if (!answered) {
+      box.append(h('div', { class: 'empty', text: 'No answers yet in this period.' }));
+    } else {
+      var max = Math.max.apply(null, HEARD.map(function (a) { return counts[a[0]] || 0; }));
+      HEARD.forEach(function (a) {
+        var n = counts[a[0]] || 0;
+        var share = Math.round(100 * n / answered);
+        var row = h('div', { class: 'bar-row' },
+          h('span', { class: 'name', text: a[1] }),
+          h('span', { class: 'bar-track' },
+            h('span', { class: 'bar-fill', style: 'width:calc((100% - 44px) * ' + (max ? n / max : 0).toFixed(4) + ')' }),
+            h('span', { class: 'bar-val', text: String(n) })));
+        row.addEventListener('mousemove', function (e) {
+          tipShow(e, a[1], [{ label: 'New groups', value: n }, { label: 'Share of answers', value: share + '%' }]);
+        });
+        row.addEventListener('mouseleave', tipHide);
+        box.append(row);
+      });
+    }
+    // The test's own number: of the new groups that answered, how many said a friend told them.
+    var friend = counts.friend || 0;
+    note.textContent = answered + ' of ' + plural(groups.length, 'new group') + ' answered'
+      + (answered ? ' · a friend: ' + friend + ' (' + Math.round(100 * friend / answered) + '%)'
+        + ' · social media: ' + (counts.social || 0) + ' (' + Math.round(100 * (counts.social || 0) / answered) + '%)' : '')
+      + '.';
+  }
+
   function tipShow(e, title, lines) {
     var tip = $('tip');
     tip.replaceChildren(h('div', { class: 't', text: title }));
@@ -923,6 +997,7 @@ select, .small {
     });
     if (!acts.length) chips.push(h('span', { class: 'chip' }, h('i', { class: 'sw none' }), 'No payment on record'));
     if (r.clipsEmailsSent) chips.push(clipsChip(r));
+    if (r.heardFrom) chips.push(h('span', { class: 'chip heard', title: 'How did you hear about us?', text: 'Heard: ' + heardLabel(r.heardFrom) }));
     if (r.isTest) chips.push(h('span', { class: 'chip flag', text: 'Test' }));
 
     var fromBoard = r.uploaded && (r.played > 0 || r.registered > 0);
@@ -1035,6 +1110,7 @@ select, .small {
           if (p.under18) tags.push(h('span', { class: 'tag', text: 'under 18' }));
           if (p.remembered) tags.push(h('span', { class: 'tag', text: 'remembered' }));
           if (p.marketing) tags.push(h('span', { class: 'tag ok', text: 'marketing ok' }));
+          if (p.heardFrom) tags.push(h('span', { class: 'tag', text: 'heard: ' + heardLabel(p.heardFrom) }));
           if (!p.played && r.played) tags.push(h('span', { class: 'tag', text: 'did not play' }));
           return h('tr', null,
             h('td', { class: 'pname' }, h('span', { text: p.name || 'No name given' }), tags),
@@ -1151,7 +1227,7 @@ select, .small {
     var rows = visible();
     var head = ['date', 'start', 'end', 'venue', 'board', 'session_id', 'test', 'people_played', 'under_18', 'registered', 'paid_for',
       'began_with', 'card_paid', 'voucher_value', 'refunded_overpaid_shares', 'voucher_codes', 'minutes_bought',
-      'minutes_on_board', 'games_count', 'games', 'people', 'paid_by', 'clips_emails_sent'];
+      'minutes_on_board', 'games_count', 'games', 'people', 'paid_by', 'clips_emails_sent', 'heard_from', 'new_group'];
     var out = [head];
     rows.forEach(function (r) {
       out.push([
@@ -1163,7 +1239,8 @@ select, .small {
         r.gameCounts.map(function (g) { return g[0] + (g[1] > 1 ? ' x' + g[1] : ''); }).join('; '),
         (r.guestList || []).map(function (p) { return p.name; }).filter(Boolean).join('; '),
         payerNamesOf(r).join('; '),
-        r.clipsEmailsSent
+        r.clipsEmailsSent,
+        r.heardFrom || '', isNewGroup(r) ? 'yes' : 'no'
       ]);
     });
     var csv = out.map(function (line) {
