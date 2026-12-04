@@ -141,6 +141,7 @@ section.list { display: flex; flex-direction: column; gap: 12px; }
 .chip.live { background: var(--go-deep); color: #fff; }
 .chip.soon { background: #3a2f1c; color: #f2c37c; }
 .chip.cancel { background: #3a1f1f; color: #f0a29e; }
+.bk .quiz { font: 600 12px/1.4 var(--body); color: #f2c37c; }
 .empty { font-size: 14px; color: var(--dimmer); padding: 6px 0; }
 details.more, details.admin { border: 1px solid var(--line); border-radius: 14px; background: var(--ink-2); }
 details > summary {
@@ -314,7 +315,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   var EMAIL_KEY = 'venue-bookings:email';
   var $ = function (id) { return document.getElementById(id); };
 
-  var state = { email: '', admin: false, venues: [], bookings: [], venueId: null, editing: null, darts: null, access: [], busy: false };
+  var state = { email: '', admin: false, venues: [], bookings: [], venueId: null, editing: null, darts: null, access: [], busy: false, quiz: {}, quizSet: false };
 
   function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function save(key, value) { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
@@ -475,7 +476,37 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       if (!state.venues.length) { deny(); return; }
       show('app');
       render();
+      return loadQuiz().then(render);
     }, function () { state.busy = false; toast('Can’t reach the server. Check the connection and tap Refresh.'); });
+  }
+
+  // Smart Arrows' Bible quiz on a booking (Richard, 4 Dec 2026, 20261204120000): Hawktivity turns it on
+  // for one booking and the board asks only Bible questions during that booking's time, then the usual
+  // ones again by itself. Its own read, so a server without it costs the page nothing.
+  function takeQuiz(data) {
+    state.quiz = {};
+    state.quizSet = !!(data && data.canSet);
+    ((data && data.rounds) || []).forEach(function (q) { state.quiz[q.bookingId] = q; });
+  }
+  function loadQuiz() {
+    return rpc('venue_booking_quiz_list').then(function (r) {
+      if (r.error) { state.quiz = {}; state.quizSet = false; return; }
+      takeQuiz(r.data);
+    }, function () { /* keep what we had */ });
+  }
+  function setQuiz(b, on, button) {
+    if (on && !confirm('Turn on the Bible quiz for ' + b.clientName + '? Smart Arrows on the board asks only Bible questions ' +
+                       'from ' + hm(new Date(b.darts === false ? b.startsAt : b.boardFrom), tz()) + ' until ' + hm(new Date(b.endsAt), tz()) +
+                       ', then the usual questions again by itself.')) return;
+    button.disabled = true;
+    rpc('venue_booking_set_quiz', { p_id: b.id, p_round: on ? 'bible' : null }).then(function (r) {
+      button.disabled = false;
+      if (r.error) { toast(r.error.message); return; }
+      takeQuiz(r.data);
+      render();
+      toast(on ? 'Bible quiz on. The next Smart Arrows game in the booking’s time asks Bible questions.'
+               : 'Bible quiz off. The next Smart Arrows game asks the usual questions.');
+    }, function () { button.disabled = false; toast('Can’t reach the server. Nothing changed; try again.'); });
   }
   function deny() {
     $('denied-email').textContent = state.email || 'This login';
@@ -624,6 +655,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       take(r.data || {});
       stopEdit();
       render();
+      loadQuiz().then(render);
       var wasDarts = !!editing && editing.darts !== false;
       toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Booked. Paid games stop at ' + hm(t.start, tz()) + ', then the board is on normal paid games.')
         : editing ? 'Booking changed. The board picks it up within a few minutes.' : 'Booked. The board picks it up within a few minutes.');
@@ -683,6 +715,22 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     meta.style.whiteSpace = 'pre-line';
     if (b.notes) { var n = document.createElement('div'); n.className = 'notes'; n.textContent = b.notes; meta.appendChild(n); }
     li.appendChild(top); li.appendChild(name); li.appendChild(meta);
+    var quiz = state.quiz[b.id];
+    var running = !b.cancelledAt && now < e.getTime();
+    if (quiz) {
+      var q = document.createElement('div'); q.className = 'quiz';
+      q.textContent = running ? 'Bible quiz on · Smart Arrows asks only Bible questions ' + hm(from, zone) + '–' + hm(e, zone)
+                              : 'Bible quiz';
+      li.appendChild(q);
+    }
+    if (state.quizSet && running) {
+      var qa = document.createElement('div'); qa.className = 'actions';
+      var qb = document.createElement('button'); qb.type = 'button'; qb.className = 'small';
+      qb.textContent = quiz ? 'Turn off Bible quiz' : 'Turn on Bible quiz';
+      qb.addEventListener('click', function () { setQuiz(b, !quiz, qb); });
+      qa.appendChild(qb);
+      li.appendChild(qa);
+    }
     if (b.canEdit || b.canCancel) {
       var acts = document.createElement('div'); acts.className = 'actions';
       if (b.canEdit) {
