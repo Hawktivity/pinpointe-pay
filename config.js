@@ -51,6 +51,10 @@
     // whether this code can be paid for.
     checkoutUrl: project.url ? project.url + '/functions/v1/create-checkout' : '',
 
+    // Challenge nights (2 Dec 2026): register.html buys one challenge here, and asks where the
+    // challenger is in the queue. It opens a Stripe Checkout at the event's own price.
+    challengeUrl: project.url ? project.url + '/functions/v1/challenge-checkout' : '',
+
     // Where "Have a voucher?" posts: a one-time code the pub handed out, instead of paying.
     // Its own endpoint, like the card one: it spends a code and unlocks the board. Whether
     // the box shows at all is asked of the same endpoint (action

@@ -18,7 +18,7 @@
   var who = params.get('as');
   var GAP = 10;
   var venues = [
-    { locationId: 'mock-metropolis', name: 'Metropolis Epsom', timeZone: 'Europe/London', hourMinor: 10000, gapMinutes: GAP, currency: 'GBP' },
+    { locationId: 'mock-metropolis', name: 'Metropolis Epsom', timeZone: 'Europe/London', hourMinor: 10000, gapMinutes: GAP, currency: 'GBP', challengePriceMinor: 200 },
     { locationId: 'mock-rising-sun', name: 'The Rising Sun', timeZone: 'Europe/London', hourMinor: 2000, gapMinutes: GAP, currency: 'GBP' }
   ];
   var access = [
@@ -38,6 +38,8 @@
       notes: null, createdBy: 'ruth@metropolis.example', createdAt: new Date().toISOString(), updatedBy: null, updatedAt: null,
       cancelledAt: null, cancelledBy: null, onPage: true, started: false, darts: true };
     for (var k in extra || {}) b[k] = extra[k];
+    b.kind = b.darts ? (b.kind || 'private') : 'room';
+    if (b.kind === 'challenge') { b.priceMinor = 0; b.collectedBy = 'hawktivity'; b.challengePriceMinor = v.challengePriceMinor; b.lastCallAt = new Date(Date.parse(e) - 20 * 60000).toISOString(); }
     if (!b.darts) { b.boardFrom = null; b.publicLastEndAt = null; b.priceMinor = null; b.currency = null; b.collectedBy = null; }
     b.version = b.updatedAt || b.createdAt;
     return b;
@@ -46,6 +48,7 @@
     mk('mock-metropolis', 'Brightwell Christmas', 9, 19, 30, 22, 30, { notes: 'Jo 07700 900123, about 40 people' }),
     mk('mock-metropolis', 'Epsom Rugby Club', 2, 13, 0, 15, 0, {}),
     mk('mock-metropolis', 'Rotary lunch', 5, 12, 0, 15, 0, { darts: false, notes: 'Function room, no darts' }),
+    mk('mock-metropolis', 'Winner Stays On', 3, 18, 0, 22, 0, { kind: 'challenge' }),
     mk('mock-rising-sun', 'Upstairs party', 4, 20, 0, 23, 0, { createdBy: 'max@risingsun.example' }),
     mk('mock-metropolis', 'Old booking', -6, 19, 30, 21, 30, { cancelledAt: at(-8, 10, 0), cancelledBy: 'ruth@metropolis.example' })
   ];
@@ -76,6 +79,9 @@
     var v = myVenues().filter(function (x) { return x.locationId === loc; })[0];
     if (!v) return err('42501', 'You can’t book that venue’s board');
     var darts = a.p_darts !== false;
+    var challenge = darts && (a.p_kind || (old && old.kind)) === 'challenge';
+    if (a.p_kind && ['private', 'challenge'].indexOf(a.p_kind) < 0) return err('22023', 'Unknown kind of booking');
+    if (challenge && v.challengePriceMinor == null) return err('22023', 'Winner Stays On nights aren’t switched on for this board yet. Ask Hawktivity.');
     if (old && Date.now() >= Date.parse(old.darts ? old.boardFrom : old.startsAt)) return err('22023', 'That booking has started, so it can’t be changed here. Ring Hawktivity.');
     if (old && a.p_based_on && a.p_based_on !== old.version) return err('40001', 'Someone else changed this booking. Reload the page and try again.');
     var name = String(a.p_client_name || '').trim();
@@ -96,10 +102,12 @@
     })[0];
     if (clash) return err('23P01', 'That overlaps "' + clash.clientName + '" (' + hm(clash.startsAt) + ' to ' + hm(clash.endsAt) + ').' +
       (darts && clash.darts ? ' The board needs ' + GAP + ' minutes between them.' : ''));
-    var price = !darts ? null : admin() && a.p_price_minor != null ? a.p_price_minor : Math.round(v.hourMinor * (e - s) / 3600000);
+    var price = !darts ? null : challenge ? 0 : admin() && a.p_price_minor != null ? a.p_price_minor : Math.round(v.hourMinor * (e - s) / 3600000);
     var fields = { clientName: name, startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString(), darts: darts,
       boardFrom: darts ? new Date(cut).toISOString() : null, publicLastEndAt: darts ? new Date(cut).toISOString() : null,
-      priceMinor: price, currency: darts ? 'GBP' : null, collectedBy: darts ? 'venue' : null, notes: a.p_notes || null };
+      priceMinor: price, currency: darts ? 'GBP' : null, collectedBy: !darts ? null : challenge ? 'hawktivity' : 'venue', notes: a.p_notes || null,
+      kind: !darts ? 'room' : challenge ? 'challenge' : 'private', challengePriceMinor: challenge ? v.challengePriceMinor : null,
+      lastCallAt: challenge ? new Date(e - 20 * 60000).toISOString() : null };
     var saved;
     if (old) {
       for (var k in fields) old[k] = fields[k];

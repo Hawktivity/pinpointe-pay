@@ -537,6 +537,29 @@
     get: { challenge: 'AAAA', rpId: 'localhost', allowCredentials: [] }
   };
 
+  // Challenge nights (2 Dec 2026). The Stripe page is skipped: 'checkout' answers paid, and each
+  // 'status' moves one step through the queue, so the waiting screen can be walked through.
+  var challengeSteps = [
+    { status: 'pending' },
+    { status: 'queued', ahead: 2 },
+    { status: 'queued', ahead: 1 },
+    { status: 'queued', ahead: 0 },
+    { status: 'called', ahead: 0 },
+    { status: 'playing', ahead: 0 },
+    { status: 'won', ahead: null }
+  ];
+  var challengeAt = 0;
+  window.PAY_CONFIG.challengeTransport = function (request) {
+    window.lastChallenge = request;
+    if (request.action === 'checkout') {
+      challengeAt = 0;
+      return later(body({ ok: true, paid: true, entryId: 'mock-entry', eventId: 'mock-event', status: 'pending' }), 500);
+    }
+    var step = challengeSteps[Math.min(challengeAt++, challengeSteps.length - 1)];
+    return later(body({ ok: true, entryId: 'mock-entry', firstName: 'Sam', amountMinor: 200, currency: 'GBP',
+                        status: step.status, ahead: step.ahead }), 300);
+  };
+
   window.PAY_CONFIG.registerTransport = function (request) {
     if (request.action === 'describe') {
       return later(body({ ok: true, suiteName: 'Lane 1', expiresInSeconds: 1500, registered: 0, full: false,
@@ -547,6 +570,12 @@
                           // &case=event: a private event's short form, no date of birth asked.
                           event: scenario === 'event'
                             ? { clientName: 'Acme Ltd', endsAt: new Date(Date.now() + 3 * 3600e3).toISOString() }
+                            // &case=challenge: a challenge night (2 Dec 2026), pay to challenge.
+                            : scenario === 'challenge'
+                            ? { id: '00000000-0000-4000-8000-0000000000c1', clientName: 'Tuesday Challenge',
+                                endsAt: new Date(Date.now() + 3 * 3600e3).toISOString(),
+                                challenge: { priceMinor: 200, currency: 'GBP',
+                                             lastCallAt: new Date(Date.now() + 2.6 * 3600e3).toISOString() } }
                             : null,
                           // &case=minorphoto: the board holds an under-18's photo for their parent.
                           minorPhoto: scenario === 'minorphoto' }));
