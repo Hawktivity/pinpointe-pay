@@ -87,6 +87,11 @@
     // dashboard (dashboard/) signs Hawktivity people in with Google through Supabase Auth.
     supabaseUrl: project.url,
 
+    // The office board (darts-pc) runs on dev, so the office test controls
+    // (dashboard/testing/) talk to dev from every copy of the page, the live one included.
+    // Its functions refuse everything except the office board's own venue.
+    officeTestProject: { url: PROJECTS.dev.url, anonKey: PROJECTS.dev.anonKey },
+
     anonKey: project.anonKey,
     environment: project === PROJECTS.prod ? 'prod' : 'dev'
   };
