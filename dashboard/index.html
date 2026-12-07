@@ -297,6 +297,7 @@ select, .small {
         <a id="venue-link" class="link" href="venue/" hidden>Venue view</a>
         <a id="codes-link" class="link" href="codes/">Codes</a>
         <a id="access-link" class="link" href="access/">Staff access</a>
+        <a id="testing-link" class="link" href="testing/" hidden>Testing</a>
         <button id="signout" class="link" type="button">Sign out</button>
       </div>
     </header>
@@ -1202,6 +1203,11 @@ select, .small {
     // Opening a board's desktop for staff (3 Dec 2026): dashboard_staff_access() answers every
     // dashboard viewer too -- Brian and Matt are the ones at the boards.
     if (MOCK) $('access-link').href = 'access/?mock';
+    // Office tests (7 Dec 2026): timed tests on the office board, which runs on dev. Its own
+    // sign-in to dev; test_controls() answers hawktivity.com and the team list. Shown to
+    // hawktivity.com: the testers.
+    $('testing-link').hidden = $('prices-link').hidden;
+    if (MOCK) $('testing-link').href = 'testing/?mock';
     if (CFG.environment && CFG.environment !== 'prod') { $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false; }
     show('app');
     if (!entered) {
