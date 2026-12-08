@@ -177,6 +177,11 @@ input:focus-visible {
   accent-color: var(--brick-lit);
 }
 .tick span { font-size: .95rem; }
+.age-choice { display: flex; gap: .6rem; }
+.age-choice label { flex: 1; display: flex; align-items: center; gap: .5rem; padding: .7rem .8rem;
+  border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.age-choice input { width: 1.2rem; height: 1.2rem; margin: 0; }
+.age-choice span { font-size: .95rem; }
 
 /* The social-media opt-in: its own question, set apart from the rules above and the rules
    tick below, in quieter type. */
@@ -530,6 +535,17 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         </div>
       </div>
 
+      <!-- A private event (Richard, 8 Dec 2026): never adults only from our side; the venue keeps
+           its own age rules. An adult just says so; an under-18 gives a date of birth and a parent
+           gives their consent at the board, as at any other sign-up. -->
+      <div class="field" id="event-age-field" hidden>
+        <label>Age</label>
+        <div class="age-choice">
+          <label for="event-age-adult"><input type="radio" name="event-age" id="event-age-adult" value="adult"><span>18 or over</span></label>
+          <label for="event-age-minor"><input type="radio" name="event-age" id="event-age-minor" value="minor"><span>Under 18</span></label>
+        </div>
+      </div>
+
       <div class="field" id="dateOfBirth-field">
         <label for="dateOfBirth">Date of birth</label>
         <div class="date-entry">
@@ -710,14 +726,38 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           <label for="ch-firstName">First name</label>
           <input id="ch-firstName" type="text" autocomplete="given-name" maxlength="40" required>
         </div>
+        <!-- Never adults only from our side (Richard, 8 Dec 2026): the venue keeps its own age rules.
+             An under-18 gives a date of birth and a parent gives their consent at the board before
+             they play, as at any other sign-up; no email for them (no clips are sent to under-18s). -->
         <div class="field">
+          <label>Age</label>
+          <div class="age-choice">
+            <label for="ch-age-adult"><input type="radio" name="ch-age" id="ch-age-adult" value="adult"><span>18 or over</span></label>
+            <label for="ch-age-minor"><input type="radio" name="ch-age" id="ch-age-minor" value="minor"><span>Under 18</span></label>
+          </div>
+        </div>
+        <div class="field" id="ch-dob-field" hidden>
+          <label for="ch-dob">Date of birth</label>
+          <input id="ch-dob" type="text" inputmode="numeric" autocomplete="bday" placeholder="DD/MM/YYYY"
+                 maxlength="10" aria-describedby="ch-dob-error">
+          <p class="field-error" id="ch-dob-error" role="alert" hidden></p>
+          <p class="minor-note">Under 18? You can still challenge. A parent or guardian gives their
+            consent at the board before you play.</p>
+        </div>
+        <div class="field" id="ch-email-field">
           <label for="ch-email">Email <span class="opt">optional, for your clips</span></label>
           <input id="ch-email" type="email" autocomplete="email" inputmode="email" maxlength="254">
         </div>
-        <div class="field">
-          <label class="tick">
-            <input id="ch-adult" type="checkbox">
-            <span>I&rsquo;m 18 or over and I&rsquo;ll play by the house rules.</span>
+        <div class="rules">
+          <h2>Before you throw</h2>
+          <ul>
+            <li>Stand behind the line, and never throw while somebody is at the board.</li>
+            <li>Darts are sharp. Collect yours yourself, and carry them point down.</li>
+            <li>Play sensibly. Staff can end a session that stops being safe.</li>
+          </ul>
+          <label class="tick" for="ch-disclaimer">
+            <input id="ch-disclaimer" type="checkbox">
+            <span>I&rsquo;ve read these and I&rsquo;ll play by them.</span>
           </label>
         </div>
         <button id="challenge-go" type="submit">Challenge</button>
@@ -799,20 +839,38 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     lede.appendChild(document.createTextNode((until ? ' until ' + until : '') +
       '. Sign up once and you’re on the list all night: someone at the board taps you in for each game.'));
     el('event-clips').hidden = false;
-    ['lastName-field', 'dateOfBirth-field', 'minor-note', 'mobile-field'].forEach(function (id) {
+    ['lastName-field', 'dateOfBirth-field', 'minor-note', 'mobile-field', 'photo-field'].forEach(function (id) {
       el(id).hidden = true;
     });
-    // No date of birth is asked here (the tick says 18 or over), so the photo is offered at once.
-    el('photo-field').hidden = false;
+    // 18 or over, or under 18 with a date of birth (Richard, 8 Dec 2026). The photo follows the
+    // answer: an adult's at once, an under-18's only where the board asks their parent.
+    el('event-age-field').hidden = false;
     // The email straight after the name, where it is the next thing to fill in.
     var row = el('firstName').closest('.row');
     row.parentNode.insertBefore(el('email-field'), row.nextSibling);
     el('email').placeholder = 'For your clips and scores';
     // The box above already says what the email is for.
     el('email-hint').hidden = true;
-    el('disclaimer-text').textContent = 'I’m 18 or over, I’ve read these and I’ll play by them.';
     document.title = 'Join the darts';
   }
+
+  /** At an event: which age the guest picked, or null before they pick. */
+  function eventAge() {
+    if (!eventMode) { return null; }
+    if (el('event-age-adult').checked) { return 'adult'; }
+    if (el('event-age-minor').checked) { return 'minor'; }
+    return null;
+  }
+
+  function onEventAge() {
+    var minor = eventAge() === 'minor';
+    el('dateOfBirth-field').hidden = !minor;
+    if (!minor) { el('dateOfBirth').value = ''; birthDateError(''); }
+    onBirthDate();
+    if (minor && !el('dateOfBirth').value) { el('dateOfBirth').focus(); }
+  }
+  el('event-age-adult').addEventListener('change', onEventAge);
+  el('event-age-minor').addEventListener('change', onEventAge);
 
   // --- one tap for the next game (27 Nov 2026) ------------------------------------------
   // After a sign-up at a private event, this phone keeps the guest's first name, email and
@@ -983,7 +1041,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (saved) {
       el('ch-firstName').value = saved.firstName || '';
       el('ch-email').value = saved.email || '';
-      el('ch-adult').checked = saved.adultConfirmed === true;
+      el('ch-age-adult').checked = saved.adultConfirmed === true;
     }
 
     show('challenge');
@@ -1013,28 +1071,79 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (!el('ch-firstName').value) { el('ch-firstName').focus(); }
   }
 
+  // --- challenge: age (Richard, 8 Dec 2026) -----------------------------------------------
+  function challengeAge() {
+    if (el('ch-age-adult').checked) { return 'adult'; }
+    if (el('ch-age-minor').checked) { return 'minor'; }
+    return null;
+  }
+
+  function challengeBirthIso() {
+    var value = BirthDate.expandYear(el('ch-dob').value);
+    return /\/\d{4}$/.test(value) ? BirthDate.toIso(value) : '';
+  }
+
+  function onChallengeAge() {
+    var minor = challengeAge() === 'minor';
+    el('ch-dob-field').hidden = !minor;
+    // No email for an under-18: they are not sent clips. The server drops one if sent.
+    el('ch-email-field').hidden = minor;
+    if (minor) { el('ch-email').value = ''; el('ch-dob').focus(); }
+  }
+  el('ch-age-adult').addEventListener('change', onChallengeAge);
+  el('ch-age-minor').addEventListener('change', onChallengeAge);
+  el('ch-dob').addEventListener('input', function () {
+    el('ch-dob').value = tidyBirthDate(el('ch-dob').value);
+    el('ch-dob-error').hidden = true;
+  });
+  el('ch-dob').addEventListener('blur', function () {
+    var full = BirthDate.expandYear(el('ch-dob').value);
+    if (full !== el('ch-dob').value) { el('ch-dob').value = full; }
+  });
+
   el('challenge-form').addEventListener('submit', function (e) {
     e.preventDefault();
     if (busy || !challengeEvent) { return; }
     var firstName = el('ch-firstName').value.trim();
-    var email = el('ch-email').value.trim();
+    var age = challengeAge();
+    var email = age === 'minor' ? '' : el('ch-email').value.trim();
+    var dateOfBirth = '';
     if (!firstName) {
       notice('challenge-notice-slot', 'Your name, please', 'The board shows it when it’s your go.');
       el('ch-firstName').focus();
       return;
     }
-    if (!el('ch-adult').checked) {
-      notice('challenge-notice-slot', 'Over 18s only', 'Challenge nights are for adults. Tick the box to carry on.');
+    if (!age) {
+      notice('challenge-notice-slot', 'Your age', 'Tap 18 or over, or Under 18.');
+      return;
+    }
+    if (age === 'minor') {
+      dateOfBirth = challengeBirthIso();
+      if (ageFrom(dateOfBirth) === null) {
+        var why = BirthDate.problem(BirthDate.expandYear(el('ch-dob').value));
+        el('ch-dob-error').textContent = why === 'missing'
+          ? 'Date of birth needed, so a parent can give their consent at the board.' : why;
+        el('ch-dob-error').hidden = false;
+        el('ch-dob').focus();
+        return;
+      }
+    }
+    if (!el('ch-disclaimer').checked) {
+      notice('challenge-notice-slot', 'One more thing', 'Tick to say you’ve read the rules before you throw.');
+      el('ch-disclaimer').focus();
       return;
     }
     busy = true;
     el('challenge-go').disabled = true;
     var attempt = newAttempt();
     keepChallenge(challengeEvent, { attempt: attempt });
-    // Remembered for the night, so the next challenge is quicker.
-    saveForEvent(challengeEvent, { firstName: firstName, email: email });
+    // Remembered for the night, so the next challenge is quicker: an adult's details only.
+    if (age === 'adult') { saveForEvent(challengeEvent, { firstName: firstName, email: email }); }
 
-    challengePost({ action: 'checkout', code: code, attempt: attempt, firstName: firstName, email: email, adult: true })
+    var body = { action: 'checkout', code: code, attempt: attempt, firstName: firstName, email: email,
+                 acceptedDisclaimer: true };
+    if (age === 'adult') { body.adult = true; } else { body.dateOfBirth = dateOfBirth; }
+    challengePost(body)
       .then(function (res) {
         var data = res.data || {};
         if (data.ok && data.url) { window.location.href = data.url; return; }
@@ -1219,7 +1328,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     // At an event no date is asked, so it stays (applyEventMode). An under-18 gets it too where
     // the board asks their parent whether to keep it, and is told so.
     var photoForMinor = minor && minorPhotoAsked;
-    el('photo-field').hidden = !eventMode && !isAdult() && !photoForMinor;
+    el('photo-field').hidden = eventAge() !== 'adult' && !isAdult() && !photoForMinor;
     el('photo-parent-hint').hidden = !photoForMinor;
     el('minor-photo-later').hidden = photoForMinor;
     // Never asked of an under-18; the server refuses it for one as well.
@@ -1444,8 +1553,14 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       return;
     }
 
-    if (!eventMode) { expandBirthYear(); }
-    if (!eventMode && ageFrom(birthDateIso()) === null) {
+    if (eventMode && eventAge() === null) {
+      notice('form-notice-slot', 'Your age', 'Tap 18 or over, or Under 18.');
+      el('event-age-field').scrollIntoView({ block: 'center' });
+      return;
+    }
+    var needsDate = !eventMode || eventAge() === 'minor';
+    if (needsDate) { expandBirthYear(); }
+    if (needsDate && ageFrom(birthDateIso()) === null) {
       // Said under the field, not in the notice above FIRST NAME, which the phone keyboard
       // pushes off the screen (office retest R10, 8 Dec 2026).
       el('form-notice-slot').replaceChildren();
@@ -1459,9 +1574,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     }
 
     if (!el('disclaimer').checked) {
-      notice('form-notice-slot', 'One more thing',
-        eventMode ? 'Tick to say you’re 18 or over and you’ve read the rules.'
-                  : 'Tick to say you’ve read the rules before you throw.');
+      notice('form-notice-slot', 'One more thing', 'Tick to say you’ve read the rules before you throw.');
       el('disclaimer').focus();
       return;
     }
@@ -1493,8 +1606,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       photo: isMinor() && !minorPhotoAsked ? null : photoBase64
     };
 
-    // At an event the tick says 18 or over and no date of birth is sent; otherwise the date.
-    if (eventMode) {
+    // At an event an adult says so and no date of birth is sent; otherwise the date.
+    if (eventMode && eventAge() === 'adult') {
       details.adultConfirmed = true;
     } else {
       details.dateOfBirth = birthDateIso();
@@ -1518,7 +1631,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         // The form is gone, so a second submit is impossible; Remember me and Forget me
         // share this flag and would otherwise never respond.
         busy = false;
-        if (eventMode) { saveForEvent(eventMode, details); }
+        if (eventMode && details.adultConfirmed === true) { saveForEvent(eventMode, details); }
         offerRemember(data, details);
         return;
       }

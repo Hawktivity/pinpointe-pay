@@ -629,12 +629,14 @@
     }
     window.lastRegistration = request;
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(request.dateOfBirth || '');
-    if (!m) {
+    // At an event an adult may say so instead of giving a date, as register-player allows.
+    var adultByTick = (scenario === 'event' || scenario === 'challenge') && request.adultConfirmed === true && !m;
+    if (!m && !adultByTick) {
       return later(body({ ok: false, reason: 'no_birth_date', message: 'Enter your date of birth.' }, 400));
     }
     var now = new Date();
-    var had = now.getMonth() + 1 > +m[2] || (now.getMonth() + 1 === +m[2] && now.getDate() >= +m[3]);
-    var minor = now.getFullYear() - +m[1] - (had ? 0 : 1) < 18;
+    var had = m && (now.getMonth() + 1 > +m[2] || (now.getMonth() + 1 === +m[2] && now.getDate() >= +m[3]));
+    var minor = !!m && now.getFullYear() - +m[1] - (had ? 0 : 1) < 18;
     return later(body({
       ok: true, firstName: request.firstName, suiteName: 'Lane 1',
       underEighteen: minor, photoKept: !minor && !!request.photo,
