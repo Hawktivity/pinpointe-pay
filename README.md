@@ -117,6 +117,7 @@ signature first, figures second.
 | --- | --- |
 | `index.html` | the whole page: five screens, no framework, no build step |
 | `register.html` | the separate page for adding a player to the board from a phone |
+| `entry-terms.html`, `entry-terms.js` | the Entry Terms every phone sign-up accepts, and their version. **Generated, never edited**: the board's own words, from the suite's `Disclaimer Screen.uxml`, by `python tools/entry-terms.py --uxml <that file> --supabase <supabase checkout>` (which also writes the version register-player and challenge-checkout require). Run it whenever the UXML changes, commit both repositories, and put this page live before the functions: the server refuses a page showing older terms (`old_terms`), and the page reloads once to pick up the new words |
 | `config.js` | which Supabase project to talk to, chosen by hostname |
 | `mock.js` | fake endpoints for walking the screens on a laptop |
 | `.nojekyll` | stops GitHub Pages running the files through Jekyll |

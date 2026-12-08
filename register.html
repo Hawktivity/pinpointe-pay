@@ -177,6 +177,7 @@ input:focus-visible {
   accent-color: var(--brick-lit);
 }
 .tick span { font-size: .95rem; }
+.tick a { color: var(--paper); text-decoration: underline; text-underline-offset: 2px; }
 .age-choice { display: flex; gap: .6rem; }
 .age-choice label { flex: 1; display: flex; align-items: center; gap: .5rem; padding: .7rem .8rem;
   border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
@@ -487,6 +488,12 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       <h2>Played here before?</h2>
       <p id="returning-body">If you chose Remember me last time, you don't need the form.</p>
       <button type="button" id="join-saved" disabled>Join with Face ID or fingerprint</button>
+      <!-- Shown when register-player says the Entry Terms changed since this player last
+           accepted them (reason new_terms): one tick, then Join again. -->
+      <label class="tick" for="join-terms" id="join-terms-field" hidden>
+        <input id="join-terms" type="checkbox">
+        <span>I&rsquo;ve read and accept the <a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a> and will play by the rules.</span>
+      </label>
 
       <!-- A new phone has no passkey yet: the email gets the saved details back. -->
       <p class="after" id="recover-start-wrap" hidden>
@@ -514,6 +521,10 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           <button type="button" class="second" id="recover-confirm">Confirm</button>
         </div>
         <div class="step" id="recover-save-step" hidden>
+          <label class="tick" for="recover-terms">
+            <input id="recover-terms" type="checkbox">
+            <span>I&rsquo;ve read and accept the <a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a> and will play by the rules.</span>
+          </label>
           <button type="button" id="recover-save">Save on this phone and join</button>
         </div>
         <p class="after" id="recover-after" hidden></p>
@@ -592,9 +603,10 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           whether it can be kept. It isn't shown until they say yes.</p>
       </div>
 
-      <!-- Hidden (and cleared) for an under-18: they are not sent clips, so nothing here is
-           promised to them. The offers box is a separate, unticked consent of its own -- never
-           the social media box below, and never assumed. The board shows the same words. -->
+      <!-- An under-18 may give an email too (Richard, 8 Dec 2026): their clips only, sent once a
+           parent has consented at the board, and nothing else -- the hint says so, and the offers
+           box never shows for them. The offers box is a separate, unticked consent of its own --
+           never the social media box below, and never assumed. The board shows the same words. -->
       <div class="field" id="email-field">
         <label for="email">Email <span class="opt">optional</span></label>
         <input id="email" name="email" type="email" autocomplete="email"
@@ -636,7 +648,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         </label>
         <label class="tick" for="disclaimer">
           <input id="disclaimer" type="checkbox">
-          <span id="disclaimer-text">I've read these and I'll play by them.</span>
+          <span id="disclaimer-text">I&rsquo;ve read and accept the <a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a> and will play by the rules.</span>
         </label>
       </div>
 
@@ -671,8 +683,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       Your name, and your photo if you add one, go to the board so people can see
       who's playing. We ask your date of birth so under-18s get a parent's consent.
       If you give an email, we use it to send you your session summary and clips, keep it
-      for 30 days for that, then delete it. We never sell it and never spam you. We only
-      send you the odd special offer if you tick that box, and then we keep your email until
+      for 30 days for that, then delete it. Under 18? We send your clips only once your parent
+      or guardian has given their consent at the board, and nothing else, ever. We never sell
+      it and never spam you. We only send you the odd special offer if you tick that box, and then we keep your email until
       you unsubscribe. Everything else is cleared when your session ends &mdash; unless you
       choose Remember me afterwards, which keeps your details and your scores against your
       email. If you tick the social media box, we keep that answer and when you gave it, so
@@ -747,6 +760,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         <div class="field" id="ch-email-field">
           <label for="ch-email">Email <span class="opt">optional, for your clips</span></label>
           <input id="ch-email" type="email" autocomplete="email" inputmode="email" maxlength="254">
+          <p class="hint" id="ch-email-minor" hidden>Get videos of your best throws by email, once your parent or guardian has given their consent at the board. Nothing else is ever sent.</p>
         </div>
         <div class="rules">
           <h2>Before you throw</h2>
@@ -757,7 +771,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           </ul>
           <label class="tick" for="ch-disclaimer">
             <input id="ch-disclaimer" type="checkbox">
-            <span>I&rsquo;ve read these and I&rsquo;ll play by them.</span>
+            <span>I&rsquo;ve read and accept the <a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a> and will play by the rules.</span>
           </label>
         </div>
         <button id="challenge-go" type="submit">Challenge</button>
@@ -781,6 +795,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 </div>
 
 <script src="config.js"></script>
+<script src="entry-terms.js"></script>
 <script src="birth-date.js"></script>
 <script>
 (function () {
@@ -894,6 +909,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         adultConfirmed: true,
         marketingConsent: details.marketingConsent === true,
         offersConsent: details.offersConsent === true,
+        termsVersion: TERMS_VERSION,
         endsAt: ev.endsAt
       }));
     } catch (e) { /* nothing kept: the form next time */ }
@@ -904,6 +920,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       var raw = window.localStorage.getItem(eventKey(ev));
       var saved = raw ? JSON.parse(raw) : null;
       if (!saved || !saved.firstName || !saved.email || saved.adultConfirmed !== true) { return null; }
+      // Accepted on an older version of the Entry Terms: the form again, with the new tick.
+      if (!TERMS_VERSION || saved.termsVersion !== TERMS_VERSION) { return null; }
       if (ev.endsAt && Date.parse(ev.endsAt) <= Date.now()) { return null; }
       return saved;
     } catch (e) { return null; }
@@ -958,9 +976,28 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     el(slot).replaceChildren(box);
   }
 
+  // --- the Entry Terms (Richard, 8 Dec 2026) ---------------------------------------------
+  // Every sign-up ticks the full Entry Terms: the board's own words, in entry-terms.html, made by
+  // tools/entry-terms.py from the suite's terms screen. The version goes with the tick, so the
+  // server records which words were accepted. A page older than the server's terms is told so
+  // (old_terms): it reloads once to show the new words.
+  var TERMS_VERSION = (window.ENTRY_TERMS && window.ENTRY_TERMS.version) || '';
+
+  function reloadOnOldTerms(res) {
+    if (res && res.data && res.data.reason === 'old_terms') {
+      try {
+        if (!window.sessionStorage.getItem('hawktivity.termsReload')) {
+          window.sessionStorage.setItem('hawktivity.termsReload', '1');
+          window.location.reload();
+        }
+      } catch (e) { /* the message says to reload */ }
+    }
+    return res;
+  }
+
   function post(body) {
     // The local mock answers here instead of the network; see mock.js.
-    if (cfg.registerTransport) { return cfg.registerTransport(body); }
+    if (cfg.registerTransport) { return cfg.registerTransport(body).then(reloadOnOldTerms); }
 
     return fetch(cfg.registerUrl, {
       method: 'POST',
@@ -972,7 +1009,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       body: JSON.stringify(body)
     }).then(function (r) {
       return r.json().then(function (data) { return { status: r.status, data: data }; });
-    });
+    }).then(reloadOnOldTerms);
   }
 
   // --- challenge night (2 Dec 2026) ---------------------------------------------------
@@ -991,7 +1028,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   }
 
   function challengePost(body) {
-    if (cfg.challengeTransport) { return cfg.challengeTransport(body); }
+    if (cfg.challengeTransport) { return cfg.challengeTransport(body).then(reloadOnOldTerms); }
     return fetch(challengeUrl(), {
       method: 'POST',
       headers: {
@@ -1002,7 +1039,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       body: JSON.stringify(body)
     }).then(function (r) {
       return r.json().then(function (data) { return { status: r.status, data: data }; });
-    });
+    }).then(reloadOnOldTerms);
   }
 
   function newAttempt() {
@@ -1086,9 +1123,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   function onChallengeAge() {
     var minor = challengeAge() === 'minor';
     el('ch-dob-field').hidden = !minor;
-    // No email for an under-18: they are not sent clips. The server drops one if sent.
-    el('ch-email-field').hidden = minor;
-    if (minor) { el('ch-email').value = ''; el('ch-dob').focus(); }
+    // An under-18's email is for their clips only, once a parent consents at the board.
+    el('ch-email-minor').hidden = !minor;
+    if (minor) { el('ch-dob').focus(); }
   }
   el('ch-age-adult').addEventListener('change', onChallengeAge);
   el('ch-age-minor').addEventListener('change', onChallengeAge);
@@ -1106,7 +1143,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (busy || !challengeEvent) { return; }
     var firstName = el('ch-firstName').value.trim();
     var age = challengeAge();
-    var email = age === 'minor' ? '' : el('ch-email').value.trim();
+    var email = el('ch-email').value.trim();
     var dateOfBirth = '';
     if (!firstName) {
       notice('challenge-notice-slot', 'Your name, please', 'The board shows it when it’s your go.');
@@ -1129,7 +1166,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       }
     }
     if (!el('ch-disclaimer').checked) {
-      notice('challenge-notice-slot', 'One more thing', 'Tick to say you’ve read the rules before you throw.');
+      notice('challenge-notice-slot', 'One more thing', 'Tick to accept the Entry Terms before you throw.');
       el('ch-disclaimer').focus();
       return;
     }
@@ -1141,7 +1178,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (age === 'adult') { saveForEvent(challengeEvent, { firstName: firstName, email: email }); }
 
     var body = { action: 'checkout', code: code, attempt: attempt, firstName: firstName, email: email,
-                 acceptedDisclaimer: true };
+                 acceptedDisclaimer: true, termsVersion: TERMS_VERSION };
     if (age === 'adult') { body.adult = true; } else { body.dateOfBirth = dateOfBirth; }
     challengePost(body)
       .then(function (res) {
@@ -1317,6 +1354,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     return age !== null && age >= 18;
   }
 
+  var ADULT_EMAIL_HINT = el('email-hint').textContent.replace(/\s+/g, ' ').trim();
+  var MINOR_EMAIL_HINT = 'Get videos of your best throws by email, once your parent or guardian has given their consent at the board. Nothing else is ever sent.';
+
   function onBirthDate() {
     var minor = isMinor();
     el('minor-note').hidden = !minor;
@@ -1338,9 +1378,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (!minor) { el('minor-photo-removed').hidden = true; }
     if (minor && !minorPhotoAsked) { clearPhoto(); }
     if (minor) { el('marketingConsent').checked = false; }
-    // No email for an under-18 either: they are not sent clips. The server drops one if sent.
-    el('email-field').hidden = minor;
-    if (minor) { el('email').value = ''; }
+    // An under-18's email is for their clips only, once a parent consents at the board.
+    el('email-hint').textContent = minor ? MINOR_EMAIL_HINT : ADULT_EMAIL_HINT;
     showOffers();
   }
 
@@ -1506,7 +1545,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   var skipCheckAsked = false;
 
   function asksBeforeSkipping() {
-    return !skipCheckAsked && !el('email-field').hidden && el('email').value.trim() === '';
+    return !skipCheckAsked && !isMinor() && !el('email-field').hidden && el('email').value.trim() === '';
   }
 
   function openSkipCheck() {
@@ -1574,7 +1613,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     }
 
     if (!el('disclaimer').checked) {
-      notice('form-notice-slot', 'One more thing', 'Tick to say you’ve read the rules before you throw.');
+      notice('form-notice-slot', 'One more thing', 'Tick to accept the Entry Terms before you throw.');
       el('disclaimer').focus();
       return;
     }
@@ -1595,9 +1634,10 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     var details = {
       firstName: firstName,
       lastName: el('lastName').value.trim(),
-      email: isMinor() ? '' : el('email').value.trim(),
+      email: el('email').value.trim(),
       mobileNumber: el('mobileNumber').value.trim(),
       acceptedDisclaimer: true,
+      termsVersion: TERMS_VERSION,
       // Their own tick, separate from the rules. Exactly true or false; a minor is always false.
       marketingConsent: !isMinor() && el('marketingConsent').checked === true,
       // The separate offers box: exactly true, from an adult, with an email to send to.
@@ -1689,6 +1729,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       email: s.email,
       mobileNumber: '',
       acceptedDisclaimer: true,
+      termsVersion: s.termsVersion,
       adultConfirmed: true,
       marketingConsent: s.marketingConsent === true,
       offersConsent: s.offersConsent === true,
@@ -1914,6 +1955,11 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 
   el('join-saved').addEventListener('click', function () {
     if (busy || !joinReady) { return; }
+    var termsAsked = !el('join-terms-field').hidden;
+    if (termsAsked && !el('join-terms').checked) {
+      notice('form-notice-slot', 'One more thing', 'Tick to accept the Entry Terms, then tap Join.');
+      return;
+    }
     var ready = joinReady;
     joinReady = null;
     busy = true;
@@ -1937,7 +1983,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         code: code,
         challengeId: ready.challengeId,
         credential: credentialJson(cred),
-        submissionId: submissionId
+        submissionId: submissionId,
+        acceptedDisclaimer: termsAsked,
+        termsVersion: termsAsked ? TERMS_VERSION : ''
       });
     }).then(function (res) {
       var data = res.data || {};
@@ -1959,6 +2007,12 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       if (data.reason === 'full') {
         busy = false;
         notice('form-notice-slot', 'This board is full', data.message);
+        return;
+      }
+      if (data.reason === 'new_terms') {
+        // The Entry Terms changed since they last accepted them: the tick, then Join again.
+        el('join-terms-field').hidden = false;
+        again('Our Entry Terms have changed', data.message);
         return;
       }
       if (data.reason === 'expired' && /code/i.test(data.message || '')) {
@@ -2133,6 +2187,11 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 
   el('recover-save').addEventListener('click', function () {
     if (busy || !recoverReady) { return; }
+    if (!el('recover-terms').checked) {
+      el('recover-after').hidden = false;
+      el('recover-after').textContent = 'Tick to accept the Entry Terms first.';
+      return;
+    }
     var ready = recoverReady;
     recoverReady = null;
     busy = true;
@@ -2162,7 +2221,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         code: code,
         challengeId: ready.challengeId,
         credential: credentialJson(cred),
-        submissionId: submissionId
+        submissionId: submissionId,
+        acceptedDisclaimer: true,
+        termsVersion: TERMS_VERSION
       });
     }).then(function (res) {
       var data = res.data || {};
