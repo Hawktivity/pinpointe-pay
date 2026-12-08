@@ -181,7 +181,10 @@ def main():
                 current = f.read()
         except FileNotFoundError:
             current = None
-        if current != content:
+        # A Windows checkout may hold the file with CRLF endings: the same words.
+        if current is None or current.replace('
+', '
+') != content:
             stale.append(path)
             if not args.check:
                 with open(path, 'w', encoding='utf-8', newline='\n') as f:
