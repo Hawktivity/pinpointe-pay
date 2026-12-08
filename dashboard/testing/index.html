@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Office tests</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   Office tests (Richard, 7 Dec 2026): "Build a page where Johann can set the times and
+   manually start and stop those sessions."
+
+   Two office tests only work inside a time window: Winner Stays On (a challenge night) and a
+   booking with the Bible quiz on. Until now a developer moved their times in SQL. Here a tester
+   sets the times, starts one now or stops it now.
+
+   The office board (darts-pc) runs on the DEV project, so this page signs in to dev and calls
+   dev's test_control_* functions from every copy, pay.hawktivity.com included. Those refuse
+   every venue but the ones in test_control_venues (dev: the office board; prod: none), and
+   every caller but hawktivity.com Google accounts and the dashboard team list.
+
+   Its own sign-in (storage key hawktivity-testing-dev-auth): the dashboard's login is for prod.
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a;
+  --ink-2: #1b1b22;
+  --ink-3: #24242c;
+  --line: #2c2c34;
+  --brick: #a8433f;
+  --brick-lit: #c0504b;
+  --go: #3e9b4f;
+  --warn: #d08a2c;
+  --paper: #f0f0f2;
+  --dim: #9b9ba4;
+  --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { min-height: 100%; }
+body {
+  margin: 0; background-color: var(--ink);
+  background-image: linear-gradient(168deg, #17171d 0%, #101015 100%); background-attachment: fixed;
+  color: var(--paper); font-family: var(--body); -webkit-font-smoothing: antialiased;
+}
+.shell { max-width: 680px; margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 56px max(16px, env(safe-area-inset-left, 0px)); }
+.view { display: flex; flex-direction: column; gap: 24px; }
+.center { text-align: center; color: var(--dim); padding-top: 18vh; font-size: 14px; }
+.eyebrow { font: 600 11px/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dimmer); display: flex; align-items: center; gap: 10px; }
+.envtag { font: 600 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); background: var(--warn); border-radius: 4px; padding: 3px 6px; }
+h1 { font: 400 42px/1.02 var(--display); text-transform: uppercase; margin: 0; letter-spacing: .01em; }
+h2 { font: 400 26px/1.05 var(--display); text-transform: uppercase; margin: 0; letter-spacing: .02em; }
+p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--dim); max-width: 62ch; }
+b { color: var(--paper); font-weight: 600; }
+.head { display: flex; flex-direction: column; gap: 10px; }
+.top-links { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; align-items: center; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+.primary { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: var(--brick); color: #fff; font: 600 15px/1 var(--body); letter-spacing: .04em; display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+.primary:hover { background: var(--brick-lit); }
+.primary:disabled { opacity: .55; cursor: default; }
+.primary svg { width: 20px; height: 20px; background: #fff; border-radius: 50%; padding: 2px; }
+.link, a.link { background: none; border: 0; padding: 6px 0; font: 500 13px/1 var(--body); color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dimmer); }
+.link:hover { color: var(--paper); }
+.small { background: var(--ink-3); border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 0 16px; font: 600 13px/1 var(--body); color: var(--paper); }
+.small:disabled { opacity: .45; cursor: default; }
+.small.go { background: var(--go); border-color: var(--go); color: #fff; }
+.small.stop { background: var(--brick); border-color: var(--brick); color: #fff; }
+.error { color: #f0a29e; font-weight: 500; }
+.note { border-left: 3px solid var(--warn); padding: 4px 0 4px 12px; }
+
+.test { border: 1px solid var(--line); border-radius: 16px; background: var(--ink-2); padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.test.live { border-color: #2f7a3d; }
+.test-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.test-head small { display: block; font: 600 11px/1.3 var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--dimmer); margin-bottom: 6px; }
+.chip { font: 600 10px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; border-radius: 999px; padding: 6px 10px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+.chip.live { color: #bfe6c6; border-color: #2f7a3d; background: #18261b; }
+.chip.upcoming { color: #f3d19a; border-color: #7a5a2a; background: #2a2116; }
+.status { font-size: 14px; line-height: 1.6; color: var(--dim); }
+.status .big { font: 400 30px/1.05 var(--display); color: var(--paper); letter-spacing: .02em; display: block; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.status ul { margin: 4px 0 0; padding-left: 18px; }
+.times { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+.times label { display: flex; flex-direction: column; gap: 6px; font: 600 11px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--dimmer); }
+.times input { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--ink); color: var(--paper); font: 500 15px/1 var(--body); padding: 0 10px; width: 100%; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions .spacer { flex: 1; }
+.hint { font-size: 12px; color: var(--dimmer); }
+@media (max-width: 520px) { .times { grid-template-columns: 1fr 1fr; } .times label:first-child { grid-column: 1 / -1; } }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: min(460px, calc(100% - 32px)); background: var(--paper); color: var(--ink); border-radius: 12px; padding: 14px 16px; font: 500 14px/1.4 var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+<main class="shell">
+  <div id="loading" class="center">Loading&hellip;</div>
+
+  <section class="view" id="signin" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts <span class="envtag">Office board</span></div>
+      <h1>Office tests</h1>
+      <p>Sign in with your Hawktivity Google account. This page has its own sign-in, because the office board uses the test server.</p>
+    </div>
+    <button id="signin-btn" class="primary" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+      Sign in with Google
+    </button>
+    <p id="signin-error" class="error" role="alert" hidden></p>
+  </section>
+
+  <section class="view" id="denied" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts</div>
+      <h1>Not for this account</h1>
+      <p><b id="denied-email"></b> can’t use the office test controls. Use your Hawktivity Google account, or ask Richard to add this one.</p>
+    </div>
+    <button id="denied-switch" class="primary" type="button">Use another Google account</button>
+  </section>
+
+  <section class="view" id="app" hidden>
+    <div class="head">
+      <div class="eyebrow">GroupDarts <span class="envtag" id="envtag">Office board</span></div>
+      <h1>Office tests</h1>
+      <p>Set when the two timed tests run on the <b>office board</b> (darts-pc), or start or stop one now.
+        This changes only the office board, on the test server: no real guests or money.</p>
+      <p class="note">The board checks for changes by itself, so give it <b>up to 5 minutes</b> after you press a button.
+        Only one of these can run at a time.</p>
+      <div class="top-links"><a class="link" id="back-link" href="../">Sessions</a><span id="tz-line" class="hint"></span></div>
+    </div>
+
+    <div id="tests"></div>
+    <p class="error" id="no-venue" hidden>No board is set up for these tests yet. Ask Richard.</p>
+
+    <footer class="top-links">
+      <span id="who-line" class="hint"></span>
+      <button class="link" id="signout" type="button">Sign out</button>
+    </footer>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
+        crossorigin="anonymous"></script>
+<script>
+(function () {
+  'use strict';
+
+  var CFG = window.PAY_CONFIG || {};
+  var DEV = CFG.officeTestProject || {};
+  var MOCK = window.TESTING_MOCK || null;
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { email: '', data: null, skew: 0, busy: false, drafts: {} };
+  var LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+  var TESTS = [
+    { kind: 'challenge', title: 'Winner Stays On', ref: 'Test 5',
+      what: 'The board switches to Winner Stays On a few minutes before the start. Challengers pay £2 on their phone (test card 4242 4242 4242 4242). Last call is 20 minutes before the end; anyone still queued is refunded after it.' },
+    { kind: 'bible', title: 'Bible quiz booking', ref: 'Test 8',
+      what: 'A booking without darts with the Bible round on. Shortly before the start the board says “Reserved from …”. During it, pay as normal and play Smart Arrows: every question should be a Bible question.' }
+  ];
+
+  var VIEWS = ['loading', 'signin', 'denied', 'app'];
+  function show(id) { VIEWS.forEach(function (v) { $(v).hidden = v !== id; }); }
+
+  var toastTimer = null;
+  function toast(text) {
+    var t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 7000);
+  }
+  function serverNow() { return Date.now() + state.skew; }
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  // Times are shown in this device's own time zone, with the board's (UK) time beside them
+  // when the two differ.
+  function hm(iso, tz) {
+    return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+  }
+  function dayLabel(iso) {
+    var d = new Date(iso);
+    var today = new Date(serverNow());
+    var same = function (a, b) { return a.toDateString() === b.toDateString(); };
+    if (same(d, today)) return 'today';
+    var tom = new Date(today.getTime() + 864e5);
+    if (same(d, tom)) return 'tomorrow';
+    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function when(iso, boardTz) {
+    var mine = hm(iso, LOCAL_TZ);
+    var board = hm(iso, boardTz);
+    return mine + (board !== mine ? ' (board ' + board + ')' : '');
+  }
+  function left(ms) {
+    var m = Math.max(0, Math.ceil(ms / 60000));
+    return m >= 60 ? Math.floor(m / 60) + ' h ' + pad(m % 60) + ' min' : m + ' min';
+  }
+  function localDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function localTime(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+  // ---- auth: Google on the DEV project, its own storage ----------------------
+  var sb = null;
+  if (!MOCK && window.supabase && DEV.url) {
+    sb = window.supabase.createClient(DEV.url, DEV.anonKey, {
+      auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true,
+              storageKey: 'hawktivity-testing-dev-auth' }
+    });
+  }
+  function signIn() {
+    $('signin-btn').disabled = true;
+    sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } }
+    }).then(function (r) {
+      if (r.error) { $('signin-btn').disabled = false; $('signin-error').textContent = r.error.message; $('signin-error').hidden = false; }
+    });
+  }
+  function signOut() {
+    if (MOCK) { show('signin'); return Promise.resolve(); }
+    return sb.auth.signOut().then(function () { show('signin'); $('signin-btn').disabled = false; });
+  }
+
+  var currentUser = null;
+  function onSession(session) {
+    var returned = location.hash.indexOf('access_token') >= 0 || location.hash.indexOf('error') >= 0;
+    if (returned) history.replaceState(null, '', location.pathname + location.search);
+    if (!session) {
+      currentUser = null;
+      show('signin');
+      $('signin-btn').disabled = false;
+      if (returned) {
+        $('signin-error').textContent = 'Google sent you back without signing you in. Try again; if it keeps happening, tell Richard.';
+        $('signin-error').hidden = false;
+      }
+      return;
+    }
+    if (currentUser === session.user.id) return;
+    currentUser = session.user.id;
+    state.email = session.user.email || '';
+    load();
+  }
+
+  function rpc(name, args) {
+    if (MOCK) return Promise.resolve(MOCK.call(name, args || {}));
+    return sb.rpc(name, args || {});
+  }
+
+  // ---- data --------------------------------------------------------------------
+  function take(data) {
+    state.data = data;
+    state.skew = new Date(data.now).getTime() - Date.now();
+  }
+  function load() {
+    return rpc('test_controls').then(function (r) {
+      if (r.error) {
+        if (r.error.code === '42501') { $('denied-email').textContent = state.email || 'This account'; show('denied'); return; }
+        throw r.error;
+      }
+      take(r.data);
+      $('who-line').textContent = 'Signed in as ' + (r.data.email || state.email);
+      if (MOCK) { $('envtag').textContent = 'Office board · mock'; $('back-link').href = '../?mock'; }
+      render();
+      show('app');
+    }).catch(function (e) {
+      show('app');
+      toast('Couldn’t load the tests: ' + ((e && e.message) || 'try again'));
+    });
+  }
+
+  // ---- render ------------------------------------------------------------------
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'class') n.className = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+
+  function statusOf(t, cur, venue) {
+    var tz = venue.timeZone;
+    if (!cur) return { chip: 'Not set', cls: '', big: 'Not set', lines: ['Set the times below, or press Start now for an hour from now.'] };
+    var now = serverNow();
+    if (cur.state === 'over' || new Date(cur.endsAt).getTime() <= now) {
+      return { chip: 'Finished', cls: '', big: 'Finished ' + dayLabel(cur.endsAt) + ' at ' + when(cur.endsAt, tz),
+               lines: ['Setting new times makes a fresh one.'] };
+    }
+    var lines = [];
+    var live = cur.state === 'live';
+    if (t.kind === 'challenge') {
+      if (!live) lines.push('The board switches over at ' + when(cur.boardFrom, tz) + '.');
+      else if (new Date(cur.startsAt).getTime() > now) lines.push('The board has switched over; challengers can queue now.');
+      lines.push('Runs ' + when(cur.startsAt, tz) + ' to ' + when(cur.endsAt, tz) + ', ' + dayLabel(cur.startsAt) + '.');
+      if (cur.lastCallAt) lines.push('Last call for new challengers at ' + when(cur.lastCallAt, tz) + '.');
+      lines.push((cur.paidEntries || 0) + ' paid challenger' + (cur.paidEntries === 1 ? '' : 's') + ' so far.');
+    } else {
+      lines.push('Runs ' + when(cur.startsAt, tz) + ' to ' + when(cur.endsAt, tz) + ', ' + dayLabel(cur.startsAt) + '.');
+      if (!live) lines.push('The board says “Reserved from ' + hm(cur.startsAt, tz) + '” as the start gets close, and won’t start a game that can’t finish in time.');
+      lines.push('After the end, a new Smart Arrows game asks the usual questions.');
+    }
+    if (live) {
+      return { chip: 'Running', cls: 'live', big: left(new Date(cur.endsAt).getTime() - now) + ' left', lines: lines, until: cur.endsAt };
+    }
+    var startMs = new Date(t.kind === 'challenge' ? cur.boardFrom : cur.startsAt).getTime();
+    return { chip: 'Set', cls: 'upcoming', big: 'Starts in ' + left(startMs - now), lines: lines };
+  }
+
+  function defaultDraft(t, cur) {
+    if (cur && cur.state !== 'over') {
+      var s = new Date(cur.startsAt), e = new Date(cur.endsAt);
+      return { date: localDate(s), start: localTime(s), end: localTime(e) };
+    }
+    // Next whole quarter hour from now, for an hour.
+    var d = new Date(serverNow());
+    d.setSeconds(0, 0);
+    d.setMinutes(Math.ceil((d.getMinutes() + 5) / 15) * 15);
+    var e2 = new Date(d.getTime() + (t.kind === 'challenge' ? 60 : 30) * 60000);
+    return { date: localDate(d), start: localTime(d), end: localTime(e2) };
+  }
+
+  function render() {
+    var box = $('tests');
+    box.textContent = '';
+    var venues = (state.data && state.data.venues) || [];
+    $('no-venue').hidden = venues.length > 0;
+    $('tz-line').textContent = 'Times are in your time zone (' + LOCAL_TZ.replace(/_/g, ' ') + ').';
+    venues.forEach(function (venue) {
+      TESTS.forEach(function (t) { box.appendChild(card(t, venue)); });
+    });
+  }
+
+  function card(t, venue) {
+    var cur = venue[t.kind];
+    var st = statusOf(t, cur, venue);
+    var key = venue.locationId + ':' + t.kind;
+    var draft = state.drafts[key] || defaultDraft(t, cur);
+    var running = cur && st.cls === 'live';
+    var waiting = cur && st.cls === 'upcoming';
+
+    var big = el('span', { class: 'big', text: st.big });
+    if (st.until) big.dataset.until = st.until;
+    var ul = el('ul', {}, st.lines.map(function (l) { return el('li', { text: l }); }));
+
+    var dateIn = el('input', { type: 'date', value: draft.date, 'aria-label': 'Date' });
+    var startIn = el('input', { type: 'time', value: draft.start, step: '60', 'aria-label': 'Start' });
+    var endIn = el('input', { type: 'time', value: draft.end, step: '60', 'aria-label': 'End' });
+    [dateIn, startIn, endIn].forEach(function (i) {
+      i.addEventListener('input', function () {
+        state.drafts[key] = { date: dateIn.value, start: startIn.value, end: endIn.value };
+      });
+    });
+
+    function btn(label, cls, onClick, disabled) {
+      var b = el('button', { type: 'button', class: 'small ' + cls, text: label });
+      b.disabled = state.busy || !!disabled;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    var saveBtn = btn(cur && cur.state !== 'over' ? 'Save new times' : 'Set these times', '', function () {
+      var s = new Date(dateIn.value + 'T' + startIn.value);
+      var e = new Date(dateIn.value + 'T' + endIn.value);
+      if (isNaN(s) || isNaN(e)) { toast('Pick a date, a start and an end.'); return; }
+      if (e <= s) e = new Date(e.getTime() + 864e5); // ends after midnight
+      act(venue, t, 'save', { p_starts_at: s.toISOString(), p_ends_at: e.toISOString() }, key);
+    });
+    var startBtn = btn('Start now', 'go', function () {
+      act(venue, t, 'start', {}, key);
+    }, running);
+    var stopBtn = btn(waiting ? 'Cancel it' : 'Stop now', 'stop', function () {
+      var msg = waiting ? 'Cancel ' + t.title + '? It hasn’t started yet.'
+                        : 'Stop ' + t.title + ' now? The board goes back to normal within a few minutes.';
+      if (!window.confirm(msg)) return;
+      act(venue, t, 'stop', {}, key);
+    }, !(running || waiting));
+
+    return el('section', { class: 'test' + (running ? ' live' : '') }, [
+      el('div', { class: 'test-head' }, [
+        el('div', {}, [el('small', { text: t.ref + ' · ' + (venue.note || venue.name || 'Office board') }), el('h2', { text: t.title })]),
+        el('span', { class: 'chip ' + st.cls, text: st.chip })
+      ]),
+      el('div', { class: 'status' }, [big, ul]),
+      el('p', { class: 'hint', text: t.what }),
+      el('div', { class: 'times' }, [
+        el('label', {}, ['Date', dateIn]),
+        el('label', {}, ['Start', startIn]),
+        el('label', {}, ['End', endIn])
+      ]),
+      el('div', { class: 'actions' }, [saveBtn, el('span', { class: 'spacer' }), startBtn, stopBtn])
+    ]);
+  }
+
+  function act(venue, t, action, extra, key) {
+    if (state.busy) return;
+    state.busy = true;
+    render();
+    var name = action === 'save' ? 'test_control_save' : action === 'start' ? 'test_control_start' : 'test_control_stop';
+    var args = Object.assign({ p_location_id: venue.locationId, p_kind: t.kind }, extra);
+    rpc(name, args).then(function (r) {
+      if (r.error) throw r.error;
+      take(r.data);
+      delete state.drafts[key];
+      toast(action === 'save' ? t.title + ': times saved. The board picks them up within 5 minutes.'
+          : action === 'start' ? t.title + ': started. The board switches within 5 minutes.'
+          : t.title + ': stopped. The board goes back to normal within 5 minutes.');
+    }).catch(function (e) {
+      toast('That didn’t work: ' + ((e && e.message) || 'try again'));
+    }).then(function () {
+      state.busy = false;
+      render();
+    });
+  }
+
+  // The countdowns every 20 s; the data every 30 s while the page is in front (not while typing).
+  setInterval(function () {
+    if ($('app').hidden || !state.data) return;
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    render();
+  }, 20000);
+  setInterval(function () {
+    if (document.hidden || $('app').hidden || state.busy) return;
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    load();
+  }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').hidden) load(); });
+
+  $('signin-btn').addEventListener('click', signIn);
+  $('signout').addEventListener('click', signOut);
+  $('denied-switch').addEventListener('click', function () { signOut().then(signIn); });
+
+  if (MOCK) {
+    currentUser = 'mock';
+    state.email = MOCK.email;
+    load();
+  } else if (!sb) {
+    show('signin');
+    $('signin-error').textContent = 'This copy of the page has no database to talk to.';
+    $('signin-error').hidden = false;
+    $('signin-btn').disabled = true;
+  } else {
+    sb.auth.onAuthStateChange(function (event, session) {
+      setTimeout(function () { onSession(session); }, 0);
+    });
+  }
+})();
+</script>
+</body>
+</html>

@@ -52,6 +52,12 @@
     mk('mock-rising-sun', 'Upstairs party', 4, 20, 0, 23, 0, { createdBy: 'max@risingsun.example' }),
     mk('mock-metropolis', 'Old booking', -6, 19, 30, 21, 30, { cancelledAt: at(-8, 10, 0), cancelledBy: 'ruth@metropolis.example' })
   ];
+  // Smart Arrows' Bible quiz, per booking id (20261204120000).
+  var quiz = { 'mock-2': { bookingId: 'mock-2', round: 'bible', setBy: 'brian@gmail.example', setAt: new Date().toISOString() } };
+  function quizView() {
+    var ids = view().bookings.map(function (b) { return b.id; });
+    return { canSet: admin(), rounds: Object.keys(quiz).filter(function (k) { return ids.indexOf(k) >= 0; }).map(function (k) { return quiz[k]; }) };
+  }
   // A group playing at Metropolis until 50 minutes from now.
   var paidUntil = { 'mock-metropolis': Date.now() + 50 * 60000 };
 
@@ -154,6 +160,17 @@
       if (name === 'venue_booking_access_revoke') {
         access = access.filter(function (x) { return !(x.email === a.p_email && x.locationId === a.p_location_id); });
         return { data: access.slice(), error: null };
+      }
+      if (name === 'venue_booking_quiz_list') return who ? { data: quizView(), error: null } : err('42501', 'Sign in with the link we email you to book the board');
+      if (name === 'venue_booking_set_quiz') {
+        if (!admin()) return err('42501', 'Only Hawktivity can turn on a quiz for a booking');
+        var qb = bookings.filter(function (x) { return x.id === a.p_id; })[0];
+        if (!qb) return err('P0002', 'That booking no longer exists');
+        if (qb.cancelledAt) return err('22023', 'That booking was cancelled');
+        if (Date.now() >= Date.parse(qb.endsAt)) return err('22023', 'That booking is over');
+        if (a.p_round) quiz[qb.id] = { bookingId: qb.id, round: 'bible', setBy: myEmail(), setAt: new Date().toISOString() };
+        else delete quiz[qb.id];
+        return { data: quizView(), error: null };
       }
       return err('42883', 'mock has no ' + name);
     }
