@@ -27,6 +27,7 @@ import os
 import re
 import sys
 
+CRLF, LF = chr(13) + chr(10), chr(10)
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAY = os.path.dirname(HERE)
 
@@ -182,9 +183,7 @@ def main():
         except FileNotFoundError:
             current = None
         # A Windows checkout may hold the file with CRLF endings: the same words.
-        if current is None or current.replace('
-', '
-') != content:
+        if current is None or current.replace(CRLF, LF) != content:
             stale.append(path)
             if not args.check:
                 with open(path, 'w', encoding='utf-8', newline='\n') as f:
