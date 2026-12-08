@@ -129,6 +129,17 @@ input:focus-visible {
   color-scheme: dark;
 }
 
+.date-entry input[aria-invalid=true] { border-color: var(--brick-lit); }
+/* Said under the field itself, not at the top of the form: on a phone the keyboard hides
+   the top, so a red box with no reason was all a guest saw (office retest R10, 8 Dec 2026). */
+.field-error {
+  margin: .45rem 0 0;
+  padding-left: .6rem;
+  border-left: 3px solid var(--brick-lit);
+  color: var(--paper);
+  font-size: .92rem;
+}
+
 .row { display: flex; gap: .75rem; }
 .row > * { flex: 1 1 0; min-width: 0; }
 
@@ -514,7 +525,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         <div class="date-entry">
           <input id="dateOfBirth" name="dateOfBirth" type="text" inputmode="numeric"
                  autocomplete="bday" placeholder="DD/MM/YYYY" maxlength="10"
-                 enterkeyhint="next" required>
+                 enterkeyhint="next" aria-describedby="dateOfBirth-error" required>
           <span class="date-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round">
@@ -524,6 +535,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           </span>
           <input id="dateOfBirthPicker" type="date" tabindex="-1" aria-label="Pick from a calendar">
         </div>
+        <p class="field-error" id="dateOfBirth-error" role="alert" hidden></p>
       </div>
 
       <p class="minor-note" id="minor-note" hidden>
@@ -680,6 +692,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 </div>
 
 <script src="config.js"></script>
+<script src="birth-date.js"></script>
 <script>
 (function () {
   'use strict';
@@ -988,55 +1001,49 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   }
 
   // --- date of birth: typed as DD/MM/YYYY, sent as YYYY-MM-DD ------------------
-  var DATE_PARTS = [2, 2, 4];
-
-  function isoToday() {
-    var now = new Date();
-    return now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' +
-      ('0' + now.getDate()).slice(-2);
-  }
-
-  // Adds the slashes as you type; a typed separator ends a part, so 1/2/1990 is 01/02/1990.
-  function tidyBirthDate(value) {
-    var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (iso) { return iso[3] + '/' + iso[2] + '/' + iso[1]; }
-
-    var parts = [''];
-    for (var i = 0; i < value.length; i++) {
-      var ch = value.charAt(i);
-      var at = parts.length - 1;
-      if (/\d/.test(ch)) {
-        if (parts[at].length === DATE_PARTS[at]) {
-          if (at === 2) { break; }
-          parts.push('');
-          at++;
-        }
-        parts[at] += ch;
-      } else if (/[\/\-. ]/.test(ch) && parts[at] !== '' && at < 2) {
-        if (parts[at].length === 1) { parts[at] = '0' + parts[at]; }
-        parts.push('');
-      }
-    }
-    return parts.join('/');
-  }
+  // Read by birth-date.js, shared with the other guest pages. A two-digit year counts too:
+  // 11/11/01 is 2001, and the field shows 11/11/2001 once it is left.
+  var isoToday = BirthDate.isoToday;
+  var tidyBirthDate = BirthDate.tidy;
 
   function birthDateIso() {
-    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(el('dateOfBirth').value);
-    if (!m) { return ''; }
-    var d = +m[1], mo = +m[2], y = +m[3];
-    var date = new Date(y, mo - 1, d);
-    // 31/02 would roll over into March.
-    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) { return ''; }
-    var iso = m[3] + '-' + m[2] + '-' + m[1];
-    return y >= 1900 && iso <= isoToday() ? iso : '';
+    // Four-digit years only while typing: 19 on its way to 1990 is not 2019, an under-18.
+    var value = el('dateOfBirth').value;
+    return /\/\d{4}$/.test(value) ? BirthDate.toIso(value) : '';
+  }
+
+  /** Writes a two-digit year out in full, so the guest sees the date that was understood. */
+  function expandBirthYear() {
+    var field = el('dateOfBirth');
+    var full = BirthDate.expandYear(field.value);
+    if (full !== field.value) { field.value = full; onBirthDate(); }
+  }
+
+  /** The reason, under the field, where it stays in sight with the phone keyboard open. */
+  function birthDateError(text) {
+    var box = el('dateOfBirth-error');
+    box.textContent = text || '';
+    box.hidden = !text;
+    if (text) { el('dateOfBirth').setAttribute('aria-invalid', 'true'); }
+    else { el('dateOfBirth').removeAttribute('aria-invalid'); }
+  }
+
+  /** On leaving the field: the full year in, and a reason if the date still doesn't read. */
+  function checkBirthDate() {
+    expandBirthYear();
+    var why = BirthDate.problem(el('dateOfBirth').value);
+    birthDateError(why === 'missing' ? '' : why);
   }
 
   el('dateOfBirth').addEventListener('input', function () {
     var field = el('dateOfBirth');
     var tidy = tidyBirthDate(field.value);
     if (tidy !== field.value) { field.value = tidy; }
+    birthDateError('');
     onBirthDate();
   });
+  el('dateOfBirth').addEventListener('change', checkBirthDate);
+  el('dateOfBirth').addEventListener('blur', checkBirthDate);
 
   el('email').addEventListener('input', showOffers);
 
@@ -1058,6 +1065,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(picker.value);
     if (!m) { return; }
     el('dateOfBirth').value = m[3] + '/' + m[2] + '/' + m[1];
+    birthDateError('');
     onBirthDate();
   }
   picker.addEventListener('change', onPicked);
@@ -1171,15 +1179,17 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       return;
     }
 
+    if (!eventMode) { expandBirthYear(); }
     if (!eventMode && ageFrom(birthDateIso()) === null) {
-      if (el('dateOfBirth').value.trim()) {
-        notice('form-notice-slot', 'Check your date of birth',
-          'Type it as day, month and year, like 25/12/1990, or pick it from the calendar.');
-      } else {
-        notice('form-notice-slot', 'Date of birth needed',
-          'We ask so under-18s get a parent’s consent before they play.');
-      }
+      // Said under the field, not in the notice above FIRST NAME, which the phone keyboard
+      // pushes off the screen (office retest R10, 8 Dec 2026).
+      el('form-notice-slot').replaceChildren();
+      var why = BirthDate.problem(el('dateOfBirth').value);
+      birthDateError(why === 'missing'
+        ? 'Date of birth needed. We ask so under-18s get a parent’s consent before they play.'
+        : why + ' Or pick it from the calendar.');
       el('dateOfBirth').focus();
+      el('dateOfBirth-field').scrollIntoView({ block: 'center' });
       return;
     }
 
@@ -1688,13 +1698,14 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     var field = el('recover-dob');
     var tidy = tidyBirthDate(field.value);
     if (tidy !== field.value) { field.value = tidy; }
-    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(field.value);
-    if (!m) { return ''; }
-    var date = new Date(+m[3], +m[2] - 1, +m[1]);
-    if (date.getFullYear() !== +m[3] || date.getMonth() !== +m[2] - 1 || date.getDate() !== +m[1]) { return ''; }
-    return m[3] + '-' + m[2] + '-' + m[1];
+    return BirthDate.toIso(field.value);
   }
   el('recover-dob').addEventListener('input', recoverBirthDate);
+  // 11/11/01 reads as 11/11/2001 here too, written out in full once the field is left.
+  el('recover-dob').addEventListener('change', function () {
+    var field = el('recover-dob');
+    field.value = BirthDate.expandYear(field.value);
+  });
 
   el('recover-start').addEventListener('click', function () {
     el('recover-start-wrap').hidden = true;
@@ -1711,7 +1722,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     confirm: el('recover-confirm'),
     after: el('recover-after'),
     check: function () {
-      return recoverBirthDate() ? '' : 'Put in your date of birth as day, month and year, like 25/12/1990.';
+      if (recoverBirthDate()) { return ''; }
+      var why = BirthDate.problem(el('recover-dob').value);
+      return why === 'missing' ? 'Put in your date of birth as day, month and year, like 25/12/1990.' : why;
     },
     onTicket: function (ticket) {
       busy = true;

@@ -171,6 +171,7 @@ details.terms li { margin: 0 0 .5rem; }
 </div>
 
 <script src="config.js"></script>
+<script src="birth-date.js"></script>
 <script src="passkey.js"></script>
 <script>
 (function () {
@@ -179,7 +180,6 @@ details.terms li { margin: 0 0 .5rem; }
   var cfg = window.PAY_CONFIG || {};
   var params = new URLSearchParams(window.location.search);
   var invite = params.get('i') || '';
-  var DATE_PARTS = [2, 2, 4];
   var details = null;      // what was typed, sent again with the finished passkey
   var created = null;      // the passkey options for "Set up Face ID", fetched before the tap
   var existing = null;     // the options for "Use the Face ID already on this phone"
@@ -216,40 +216,19 @@ details.terms li { margin: 0 0 .5rem; }
   }
 
   // ---- date of birth, typed as on the other guest pages ----------------------
-  function tidyBirthDate(value) {
-    var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (iso) { return iso[3] + '/' + iso[2] + '/' + iso[1]; }
-    var parts = [''];
-    for (var i = 0; i < value.length; i++) {
-      var ch = value.charAt(i);
-      var at = parts.length - 1;
-      if (/\d/.test(ch)) {
-        if (parts[at].length === DATE_PARTS[at]) {
-          if (at === 2) { break; }
-          parts.push('');
-          at++;
-        }
-        parts[at] += ch;
-      } else if (/[\/\-. ]/.test(ch) && parts[at] !== '' && at < 2) {
-        if (parts[at].length === 1) { parts[at] = '0' + parts[at]; }
-        parts.push('');
-      }
-    }
-    return parts.join('/');
+  // Read by birth-date.js, shared with register.html: 11/11/01 is 2001, written out in full
+  // once the field is left.
+  var tidyBirthDate = BirthDate.tidy;
+  function birthDateIso() { return BirthDate.toIso(el('dateOfBirth').value); }
+  function expandBirthYear() {
+    var field = el('dateOfBirth');
+    field.value = BirthDate.expandYear(field.value);
   }
-  function isoToday() {
-    var d = new Date();
-    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  function birthDateProblem() {
+    var why = BirthDate.problem(el('dateOfBirth').value);
+    return why === 'missing' ? 'Enter your date of birth as DD/MM/YYYY.' : why;
   }
-  function birthDateIso() {
-    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(el('dateOfBirth').value);
-    if (!m) { return ''; }
-    var d = +m[1], mo = +m[2], y = +m[3];
-    var date = new Date(y, mo - 1, d);
-    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) { return ''; }
-    var iso = m[3] + '-' + m[2] + '-' + m[1];
-    return y >= 1900 && iso <= isoToday() ? iso : '';
-  }
+  el('dateOfBirth').addEventListener('change', expandBirthYear);
   el('dateOfBirth').addEventListener('input', function () {
     var field = el('dateOfBirth');
     var tidy = tidyBirthDate(field.value);
@@ -306,9 +285,10 @@ details.terms li { margin: 0 0 .5rem; }
     if (busy) return;
     clearError('details-error');
     var firstName = el('firstName').value.trim();
+    expandBirthYear();
     var dateOfBirth = birthDateIso();
     if (!firstName) { error('details-error', 'Enter your first name.'); return; }
-    if (!dateOfBirth) { error('details-error', 'Enter your date of birth as DD/MM/YYYY.'); return; }
+    if (!dateOfBirth) { error('details-error', birthDateProblem()); return; }
     if (!el('acceptTerms').checked) { error('details-error', 'Tick the box to accept the ambassador terms.'); return; }
 
     details = { firstName: firstName, lastName: el('lastName').value.trim(), dateOfBirth: dateOfBirth, acceptTerms: true };
