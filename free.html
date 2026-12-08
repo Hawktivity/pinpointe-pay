@@ -217,6 +217,7 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
 <!-- Set before config.js, which loads the mock for a local ?mock copy. -->
 <script>window.PAY_MOCK_SCRIPT = 'free-mock.js';</script>
 <script src="config.js"></script>
+<script src="birth-date.js"></script>
 <script>
 (function () {
   'use strict';
@@ -224,7 +225,6 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
   var cfg = window.PAY_CONFIG || {};
   var params = new URLSearchParams(window.location.search);
   var code = params.get('c') || params.get('code') || '';
-  var DATE_PARTS = [2, 2, 4];
   var POLL_MS = 5000;
 
   // At the board
@@ -268,40 +268,19 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
   }
 
   // ---- date of birth, as the sign-up page takes it -------------------------
-  function tidyBirthDate(value) {
-    var iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (iso) { return iso[3] + '/' + iso[2] + '/' + iso[1]; }
-    var parts = [''];
-    for (var i = 0; i < value.length; i++) {
-      var ch = value.charAt(i);
-      var at = parts.length - 1;
-      if (/\d/.test(ch)) {
-        if (parts[at].length === DATE_PARTS[at]) {
-          if (at === 2) { break; }
-          parts.push('');
-          at++;
-        }
-        parts[at] += ch;
-      } else if (/[\/\-. ]/.test(ch) && parts[at] !== '' && at < 2) {
-        if (parts[at].length === 1) { parts[at] = '0' + parts[at]; }
-        parts.push('');
-      }
-    }
-    return parts.join('/');
+  // Read by birth-date.js, shared with register.html: 11/11/01 is 2001, written out in full
+  // once the field is left.
+  var tidyBirthDate = BirthDate.tidy;
+  function birthDateIso() { return BirthDate.toIso(el('dateOfBirth').value); }
+  function expandBirthYear() {
+    var field = el('dateOfBirth');
+    field.value = BirthDate.expandYear(field.value);
   }
-  function isoToday() {
-    var d = new Date();
-    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  function birthDateProblem() {
+    var why = BirthDate.problem(el('dateOfBirth').value);
+    return why === 'missing' ? 'Enter your date of birth as DD/MM/YYYY.' : why;
   }
-  function birthDateIso() {
-    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(el('dateOfBirth').value);
-    if (!m) { return ''; }
-    var d = +m[1], mo = +m[2], y = +m[3];
-    var date = new Date(y, mo - 1, d);
-    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) { return ''; }
-    var iso = m[3] + '-' + m[2] + '-' + m[1];
-    return y >= 1900 && iso <= isoToday() ? iso : '';
-  }
+  el('dateOfBirth').addEventListener('change', expandBirthYear);
   el('dateOfBirth').addEventListener('input', function () {
     var field = el('dateOfBirth');
     var tidy = tidyBirthDate(field.value);
@@ -317,9 +296,10 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
   function signupDetails() {
     var first = el('firstName').value.trim();
     var email = el('email').value.trim();
+    expandBirthYear();
     var dob = birthDateIso();
     if (!first) { error('signup-error', 'Enter your first name.'); return null; }
-    if (!dob) { error('signup-error', 'Enter your date of birth as DD/MM/YYYY.'); return null; }
+    if (!dob) { error('signup-error', birthDateProblem()); return null; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { error('signup-error', 'That email address doesn’t look right.'); return null; }
     if (!el('offersConsent').checked) {
       error('signup-error', 'Tick the box to join our offers list. That’s what gets you the free 15 minutes.');
