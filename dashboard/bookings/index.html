@@ -22,7 +22,11 @@
 
    A booking is a private event (pinpointe-supabase 20261125100000), which the
    board already understands: paid games stop 10 minutes before, then the board
-   says WELCOME, <PARTY> and darts are free until the end. This page only makes,
+   says WELCOME, <PARTY> and darts are free until the end. A Winner Stays On night
+   (20261203120000, Richard 3 Dec 2026) is a booking with darts of kind 'challenge':
+   from the same switch-over the board runs the paid challenge queue until the end.
+   It is offered only where the venue has a challengePriceMinor (Hawktivity sets
+   it once that board runs the challenge-night release). This page only makes,
    changes and cancels them, through venue_bookings / venue_booking_save /
    venue_booking_cancel (20261202120000), which decide who may do what.
 
@@ -216,6 +220,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       <h1>Book the board</h1>
       <p><b>Darts included:</b> walk-ins can’t play. From <span class="gap-words">10 minutes</span> before your start the board welcomes your party by name, and darts are free for them until the end.</p>
       <p><b>Venue booked, no darts:</b> block the time out here. Nobody can start a game that runs into it, and from your start your party pays at the board as normal.</p>
+      <p id="challenge-intro" hidden><b>Winner Stays On night:</b> from your start to the end, the winner stays on the board and plays free. Anyone can challenge them for <span class="challenge-price">£2</span> a game, paid on their phone from the code on the board, and joins the queue. Nothing for you to collect.</p>
     </div>
 
     <div class="seg" id="venue-seg" role="group" aria-label="Venue" hidden></div>
@@ -227,6 +232,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
         <div class="seg" id="f-darts">
           <button type="button" data-darts="yes" aria-pressed="false">Yes, darts included</button>
           <button type="button" data-darts="no" aria-pressed="false">No, venue only</button>
+          <button type="button" data-darts="challenge" aria-pressed="false" hidden>Winner Stays On night</button>
         </div>
       </div>
       <label class="f">Party name <small id="name-hint">Up to 40 letters.</small>
@@ -315,7 +321,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   var EMAIL_KEY = 'venue-bookings:email';
   var $ = function (id) { return document.getElementById(id); };
 
-  var state = { email: '', admin: false, venues: [], bookings: [], venueId: null, editing: null, darts: null, access: [], busy: false, quiz: {}, quizSet: false };
+  var state = { email: '', admin: false, venues: [], bookings: [], venueId: null, editing: null, darts: null, challenge: false, access: [], busy: false, quiz: {}, quizSet: false };
 
   function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function save(key, value) { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
@@ -537,17 +543,31 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     return isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
   }
   // The darts answer: null until picked (every new booking must say), then true or false.
+  // A Winner Stays On night is a booking with darts (state.darts true) and state.challenge true.
+  function kindPicked() { return state.darts == null ? null : !state.darts ? 'no' : state.challenge ? 'challenge' : 'yes'; }
+  function challengePrice() { var v = venue(); return v && v.challengePriceMinor != null ? v.challengePriceMinor : null; }
+  var CHALLENGE_NAME = 'Winner Stays On';
   function renderDarts() {
+    var offered = challengePrice() != null || state.challenge;
+    $('f-darts').querySelector('[data-darts="challenge"]').hidden = !offered;
+    $('challenge-intro').hidden = challengePrice() == null;
+    Array.prototype.forEach.call(document.querySelectorAll('.challenge-price'), function (n) { n.textContent = money(challengePrice() || 200); });
     Array.prototype.forEach.call($('f-darts').querySelectorAll('button'), function (b) {
-      b.setAttribute('aria-pressed', state.darts === (b.getAttribute('data-darts') === 'yes') ? 'true' : 'false');
+      b.setAttribute('aria-pressed', kindPicked() === b.getAttribute('data-darts') ? 'true' : 'false');
     });
-    $('name-hint').textContent = state.darts === false ? 'For your list. Up to 40 letters.' : 'Shown on the board: “Welcome, …”. Up to 40 letters.';
-    $('price-field').hidden = !state.admin || state.darts === false;
-    $('save').textContent = state.editing ? 'Save changes' : state.darts === false ? 'Block out the time' : 'Book the board';
+    $('darts-q').textContent = offered ? 'What’s the booking?' : 'Darts included in the booking?';
+    $('name-hint').textContent = state.darts === false ? 'For your list. Up to 40 letters.'
+      : state.challenge ? 'Shown on the board. Up to 40 letters.' : 'Shown on the board: “Welcome, …”. Up to 40 letters.';
+    $('price-field').hidden = !state.admin || state.darts === false || state.challenge;
+    $('save').textContent = state.editing ? 'Save changes' : state.darts === false ? 'Block out the time' : state.challenge ? 'Book the night' : 'Book the board';
   }
   Array.prototype.forEach.call($('f-darts').querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () {
-      state.darts = b.getAttribute('data-darts') === 'yes';
+      var k = b.getAttribute('data-darts');
+      state.darts = k !== 'no';
+      state.challenge = k === 'challenge';
+      if (state.challenge && !$('f-name').value.trim()) $('f-name').value = CHALLENGE_NAME;
+      else if (!state.challenge && $('f-name').value.trim() === CHALLENGE_NAME && !state.editing) $('f-name').value = '';
       formError(''); renderDarts(); renderSummary();
     });
   });
@@ -568,6 +588,24 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       $('s-board-line').textContent = 'Your party pays at the board, like anyone';
       $('s-text').textContent = 'Paid games must finish by ' + hm(t.start, tz()) + ', so nobody can start a game that runs into your booking. ' +
         'In the last half hour before, the board takes no new games; it opens again at ' + hm(t.start, tz()) + '.';
+      $('summary').hidden = false;
+      return;
+    }
+    if (state.challenge) {
+      var each = challengePrice() != null ? challengePrice() : (state.editing && state.editing.challengePriceMinor) || 200;
+      var switchAt = new Date(t.start.getTime() - gap * 60000);
+      var lastCall = new Date(t.end.getTime() - 20 * 60000);
+      $('s-price').textContent = '';
+      $('s-price').appendChild(document.createTextNode(money(each) + ' a challenge'));
+      var sm = document.createElement('small');
+      sm.textContent = lengthWords(mins) + ' · challengers pay on their phone · nothing for you to collect';
+      $('s-price').appendChild(sm);
+      $('s-board-when').textContent = 'From ' + hm(switchAt, tz()) + ' the board shows';
+      $('s-board-name').textContent = $('f-name').value.trim() || CHALLENGE_NAME;
+      $('s-board-line').textContent = 'Beat the champion · ' + money(each) + ' a challenge';
+      $('s-text').textContent = 'Paid games must finish by ' + hm(switchAt, tz()) + '. From then until ' + hm(t.end, tz()) +
+        ' the board runs Winner Stays On: the champion plays free and each challenger pays ' + money(each) + ' on their phone and joins the queue. ' +
+        'Last call is at ' + hm(lastCall, tz()) + '; everyone already in the queue still gets their game. The longest winning streak wins a free hour of darts.';
       $('summary').hidden = false;
       return;
     }
@@ -597,6 +635,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   function startEdit(b) {
     state.editing = b;
     state.darts = b.darts !== false;
+    state.challenge = b.kind === 'challenge';
     var s = new Date(b.startsAt), e = new Date(b.endsAt);
     $('f-name').value = b.clientName;
     $('f-date').value = ymd(s, tz());
@@ -615,6 +654,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   function stopEdit() {
     state.editing = null;
     state.darts = null;
+    state.challenge = false;
     $('form').reset();
     $('form-title').textContent = 'New booking';
     renderDarts();
@@ -634,7 +674,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     if (!name) { formError(state.darts ? 'Give the party a name: the board shows it.' : 'Give the booking a name.'); return; }
     if (!t) { formError('Pick a date, a start and an end.'); return; }
     var darts = state.darts;
-    var price = darts ? adminPrice() : null;
+    var challenge = darts && state.challenge;
+    var price = darts && !challenge ? adminPrice() : null;
     if (price != null && isNaN(price)) { formError('The price should be a number of pounds, like 60 or 0.'); return; }
     if (t.overnight && !confirm('That booking runs past midnight, until ' + hm(t.end, tz()) + ' on ' + dayWords(t.end, tz()) + '. Is that right?')) return;
     $('save').disabled = true;
@@ -648,7 +689,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       p_notes: $('f-notes').value.trim() || null,
       p_price_minor: price,
       p_based_on: editing ? editing.version : null,
-      p_darts: darts
+      p_darts: darts,
+      p_kind: darts ? (challenge ? 'challenge' : 'private') : null
     }).then(function (r) {
       $('save').disabled = false;
       if (r.error) { formError(r.error.message); return; }
@@ -657,6 +699,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       render();
       loadQuiz().then(render);
       var wasDarts = !!editing && editing.darts !== false;
+      if (challenge) { toast((editing ? 'Night changed.' : 'Booked.') + ' The board runs Winner Stays On from ' + hm(new Date(t.start.getTime() - (venue() ? venue().gapMinutes : 10) * 60000), tz()) + '.'); return; }
       toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Booked. Paid games stop at ' + hm(t.start, tz()) + ', then the board is on normal paid games.')
         : editing ? 'Booking changed. The board picks it up within a few minutes.' : 'Booked. The board picks it up within a few minutes.');
     }, function () { $('save').disabled = false; formError('Can’t reach the server. Nothing was saved; try again.'); });
@@ -708,6 +751,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     var name = document.createElement('span'); name.className = 'name'; name.textContent = b.clientName;
     var meta = document.createElement('div'); meta.className = 'meta';
     var lines = [b.darts === false ? 'No darts · paid games stop at ' + hm(s, zone) + ', then normal paid games'
+      : b.kind === 'challenge' ? 'Winner Stays On night · ' + money(b.challengePriceMinor || 0) + ' a challenge · board switches at ' + hm(from, zone) +
+        (b.lastCallAt ? ' · last call ' + hm(new Date(b.lastCallAt), zone) : '')
       : 'Darts included · ' + money(b.priceMinor) + (b.priceMinor ? ' (venue collects)' : '') + ' · board switches at ' + hm(from, zone)];
     if (b.createdBy) lines.push('Booked by ' + b.createdBy + (b.updatedBy ? ', last changed by ' + b.updatedBy : ''));
     if (b.cancelledBy) lines.push('Cancelled by ' + b.cancelledBy);
