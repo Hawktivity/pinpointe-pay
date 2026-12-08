@@ -771,7 +771,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           </ul>
           <label class="tick" for="ch-disclaimer">
             <input id="ch-disclaimer" type="checkbox">
-            <span>I&rsquo;ve read and accept the <a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a> and will play by the rules.</span>
+            <span id="ch-disclaimer-text">I&rsquo;ve read and accept the <a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a> and will play by the rules.</span>
           </label>
         </div>
         <button id="challenge-go" type="submit">Challenge</button>
@@ -1130,6 +1130,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     el('ch-dob-field').hidden = !minor;
     // An under-18's email is for their clips only, once a parent consents at the board.
     el('ch-email-minor').hidden = !minor;
+    setTermsTick('ch-disclaimer-text', 'ch-disclaimer', minor);
     if (minor) { el('ch-dob').focus(); }
   }
   el('ch-age-adult').addEventListener('change', onChallengeAge);
@@ -1378,6 +1379,24 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   }
 
   var ADULT_EMAIL_HINT = el('email-hint').textContent.replace(/\s+/g, ' ').trim();
+
+  // The terms tick (Richard, 8 Dec 2026, option (a)). The Entry Terms say "By signing you confirm you
+  // are 18 or over", so an under-18 does not accept them: they read them and play by the rules, and
+  // their parent or guardian signs the Parental Consent at the board. Page only; the terms are not
+  // changed, and the server records the same version for both. Switching between the two unticks the
+  // box, so a tick only ever stands for the words shown beside it.
+  var TERMS_LINK = '<a href="entry-terms.html" target="_blank" rel="noopener">Entry Terms</a>';
+  var TERMS_TICK_ADULT = 'I&rsquo;ve read and accept the ' + TERMS_LINK + ' and will play by the rules.';
+  var TERMS_TICK_MINOR = 'I&rsquo;ve read the ' + TERMS_LINK +
+    ' and will play by the rules; my parent or guardian signs the Parental Consent at the board.';
+  function setTermsTick(textId, boxId, minor) {
+    var span = el(textId);
+    var wanted = minor ? 'minor' : 'adult';
+    if (span.getAttribute('data-for') === wanted) { return; }
+    if (span.getAttribute('data-for')) { el(boxId).checked = false; }
+    span.setAttribute('data-for', wanted);
+    span.innerHTML = minor ? TERMS_TICK_MINOR : TERMS_TICK_ADULT;
+  }
   var MINOR_EMAIL_HINT = 'Get videos of your best throws by email, once your parent or guardian has given their consent at the board. Nothing else is ever sent.';
 
   function onBirthDate() {
@@ -1403,6 +1422,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (minor) { el('marketingConsent').checked = false; }
     // An under-18's email is for their clips only, once a parent consents at the board.
     el('email-hint').textContent = minor ? MINOR_EMAIL_HINT : ADULT_EMAIL_HINT;
+    setTermsTick('disclaimer-text', 'disclaimer', minor);
     showOffers();
   }
 
