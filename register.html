@@ -1021,6 +1021,11 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   var CHALLENGE_PREFIX = 'hawktivity.challenge.';
   var challengeEvent = null;
   var challengeTimer = null;
+  // When this page first saw the challenge still unpaid (F3, office e2e 8 Dec 2026): somebody who
+  // left Stripe without coming back through it, then scanned again, waited on "Waiting for your
+  // payment" for good, with no button. After PENDING_GIVE_UP_MS of no payment, Start again.
+  var challengePendingSince = null;
+  var PENDING_GIVE_UP_MS = 20000;
 
   function challengeUrl() {
     return cfg.challengeUrl ||
@@ -1198,6 +1203,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   });
 
   el('challenge-again').addEventListener('click', function () {
+    if (challengeTimer) { window.clearInterval(challengeTimer); challengeTimer = null; }
     keepChallenge(challengeEvent, null);
     el('challenge-notice-slot').replaceChildren();
     showBuy();
@@ -1208,6 +1214,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     el('challenge-buy').hidden = true;
     el('challenge-wait').hidden = false;
     el('challenge-again').hidden = true;
+    el('challenge-again').textContent = 'Challenge again';
+    challengePendingSince = null;
     el('challenge-wait-heading').textContent = 'Checking your payment…';
     el('challenge-wait-big').textContent = '';
     el('challenge-wait-body').textContent = '';
@@ -1228,13 +1236,28 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     var finished = false;
     big.className = 'queue-big';
     big.textContent = '';
+    if (data.status !== 'pending') {
+      challengePendingSince = null;
+      el('challenge-again').textContent = 'Challenge again';
+      el('challenge-again').hidden = true; // shown again below once the challenge is finished
+    }
     if (!data.ok) {
       heading.textContent = 'We can’t find that challenge';
       text.textContent = 'If you paid, ask a member of staff. Your money comes back automatically if you never get a game.';
       finished = true;
     } else if (data.status === 'pending') {
       heading.textContent = 'Waiting for your payment';
-      text.textContent = 'This usually takes a few seconds.';
+      if (challengePendingSince === null) { challengePendingSince = Date.now(); }
+      if (Date.now() - challengePendingSince >= PENDING_GIVE_UP_MS) {
+        // Still unpaid: they most likely left the payment page. Nothing was charged; a payment that
+        // does land after all still shows here (the timer keeps asking until they tap the button).
+        heading.textContent = 'Not paid yet';
+        text.textContent = 'Left the payment page? Nothing has been charged. Tap Start again to pay.';
+        el('challenge-again').textContent = 'Start again';
+        el('challenge-again').hidden = false;
+      } else {
+        text.textContent = 'This usually takes a few seconds.';
+      }
     } else if (data.status === 'queued' && data.ahead > 0) {
       heading.textContent = 'You’re in the queue, ' + data.firstName;
       big.className = 'queue-big wait';
