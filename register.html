@@ -143,6 +143,28 @@ input:focus-visible {
 .row { display: flex; gap: .75rem; }
 .row > * { flex: 1 1 0; min-width: 0; }
 
+/* --- how did you hear about us? -----------------------------------------
+   One optional tap. Radio pills; tapping the chosen one again clears it. */
+.heard { border: 0; padding: 0; margin: 0 0 1.15rem; min-width: 0; }
+.heard legend { padding: 0; }
+.heard-options { display: flex; flex-wrap: wrap; gap: .5rem; }
+.heard-options label {
+  margin: 0;
+  padding: .6rem .85rem;
+  font-size: .92rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--paper);
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.heard-options input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.heard-options input:focus-visible + span { outline: 2px solid var(--brick-lit); outline-offset: 4px; }
+.heard-options label:has(input:checked) { background: var(--brick-lit); border-color: var(--brick-lit); }
+
 /* --- disclaimer -------------------------------------------------------- */
 .rules {
   background: var(--ink-2);
@@ -591,6 +613,22 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
                inputmode="tel" enterkeyhint="next" maxlength="30">
       </div>
 
+      <!-- "How did you hear about us?" (Test Plan test 4, 3 Dec 2026). Optional, one tap, adults
+           only (hidden and cleared for an under-18), not asked at a private event. The board asks
+           the same, in the same words (HeardFrom), but only if nobody in the group answered here. -->
+      <fieldset class="heard" id="heard-field">
+        <legend><label>How did you hear about us? <span class="opt">optional</span></label></legend>
+        <div class="heard-options" id="heard-options">
+          <label><input type="radio" name="heardFrom" value="friend"><span>A friend</span></label>
+          <label><input type="radio" name="heardFrom" value="staff"><span>Pub staff</span></label>
+          <label><input type="radio" name="heardFrom" value="leaflet"><span>Leaflet, poster or table card</span></label>
+          <label><input type="radio" name="heardFrom" value="social"><span>Instagram, Facebook or TikTok</span></label>
+          <label><input type="radio" name="heardFrom" value="google"><span>Google</span></label>
+          <label><input type="radio" name="heardFrom" value="saw_board"><span>Just saw the board</span></label>
+          <label><input type="radio" name="heardFrom" value="played_before"><span>I've played before</span></label>
+        </div>
+      </fieldset>
+
 
       <div class="rules">
         <h2>Before you throw</h2>
@@ -750,9 +788,10 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     lede.appendChild(document.createTextNode((until ? ' until ' + until : '') +
       '. Sign up once and you’re on the list all night: someone at the board taps you in for each game.'));
     el('event-clips').hidden = false;
-    ['lastName-field', 'dateOfBirth-field', 'minor-note', 'mobile-field'].forEach(function (id) {
+    ['lastName-field', 'dateOfBirth-field', 'minor-note', 'mobile-field', 'heard-field'].forEach(function (id) {
       el(id).hidden = true;
     });
+    clearHeardFrom();
     // No date of birth is asked here (the tick says 18 or over), so the photo is offered at once.
     el('photo-field').hidden = false;
     // The email straight after the name, where it is the next thing to fill in.
@@ -959,6 +998,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     el('minor-photo-later').hidden = photoForMinor;
     // Never asked of an under-18; the server refuses it for one as well.
     el('social-field').hidden = minor;
+    el('heard-field').hidden = minor || !!eventMode;
+    if (minor) { clearHeardFrom(); }
     // Only after an adult date was changed to an under-18 one can a photo be here to lose. Say so.
     if (minor && !minorPhotoAsked && photoBase64 !== null) { el('minor-photo-removed').hidden = false; }
     if (!minor) { el('minor-photo-removed').hidden = true; }
@@ -969,6 +1010,30 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (minor) { el('email').value = ''; }
     showOffers();
   }
+
+  /** The chosen "How did you hear about us?" answer, or null. */
+  function heardFrom() {
+    var picked = document.querySelector('input[name=heardFrom]:checked');
+    return picked ? picked.value : null;
+  }
+  function clearHeardFrom() {
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=heardFrom]'), function (r) {
+      r.checked = false;
+    });
+  }
+  // A radio cannot be unticked by tapping it; this one can, so the question stays optional
+  // after a tap. The press notes what was ticked before the click changes it.
+  (function () {
+    var wasChecked = null;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=heardFrom]'), function (r) {
+      var label = r.closest('label');
+      label.addEventListener('pointerdown', function () { wasChecked = r.checked ? r : null; });
+      r.addEventListener('click', function () {
+        if (wasChecked === r) { r.checked = false; }
+        wasChecked = null;
+      });
+    });
+  })();
 
   /** The offers box appears once there is an email it could go to, and goes with it. */
   function showOffers() {
@@ -1224,6 +1289,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       marketingConsent: !isMinor() && el('marketingConsent').checked === true,
       // The separate offers box: exactly true, from an adult, with an email to send to.
       offersConsent: !isMinor() && el('email').value.trim() !== '' && el('offersConsent').checked === true,
+      // How did you hear about us? Optional; an adult's; never at a private event.
+      heardFrom: isMinor() || eventMode ? null : heardFrom(),
       // An under-18's only where the board asks their parent whether to keep it.
       photo: isMinor() && !minorPhotoAsked ? null : photoBase64
     };

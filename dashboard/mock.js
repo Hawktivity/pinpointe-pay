@@ -139,6 +139,14 @@
     collectedBy: 'venue', sessions: ['SMOCKEVENT'] }];
 
   rows.forEach(function (r) { r.clipsEmailsSent = r.people.filter(function (p) { return p.clipsEmail; }).length; });
+  // "How did you hear about us?" (3 Dec 2026): most uploaded groups answer; under-18s never do.
+  var HEARD = ['friend', 'friend', 'staff', 'leaflet', 'social', 'google', 'saw_board', 'saw_board', 'played_before'];
+  rows.forEach(function (r) {
+    if (r.sessionId === 'SMOCKEVENT' || !r.uploaded || rnd() < 0.25) { r.heardFrom = null; return; }
+    r.heardFrom = pick(HEARD);
+    var first = r.people.filter(function (p) { return !p.under18; })[0];
+    if (first) first.heardFrom = r.heardFrom;
+  });
   rows.sort(function (a, b) { return b.startedAt < a.startedAt ? -1 : 1; });
 
   window.DASHBOARD_MOCK = {
