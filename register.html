@@ -766,7 +766,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         <div class="field" id="ch-mobile-field">
           <label for="ch-mobile">Mobile <span class="opt">optional, to text you when you&rsquo;re next</span></label>
           <input id="ch-mobile" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="07700 900123">
-          <p class="hint">One text when you reach the front of the queue, so you can go and get a drink. Used for nothing else, and deleted after your game.</p>
+          <p class="hint">One text when you reach the front of the queue, so you can go and get a drink. Visiting? Start with your country code, like +33. Used for nothing else, and deleted after your game.</p>
         </div>
         <div class="rules">
           <h2>Before you throw</h2>
@@ -1073,16 +1073,27 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     } catch (e) { /* the URL still carries the attempt back from Stripe */ }
   }
 
-  // A UK mobile in E.164 (+447700900123), or '' if it is not one. The same rules as the
-  // server's supabase/functions/_shared/uk-mobile.ts; keep the two the same.
-  function ukMobile(value) {
+  // A mobile we can text, in E.164, or '' if it is not one: UK mobiles as people type them, or a
+  // visitor's number with its country code in Europe (3x/4x), South Africa (27), Australia (61)
+  // or New Zealand (64). The same rules as the server's supabase/functions/_shared/text-mobile.ts;
+  // keep the two the same.
+  function textMobile(value) {
     var digits = String(value || '').trim().replace(/[^\d+]/g, '');
-    if (/^(\+|00)44/.test(digits)) {
-      digits = '0' + digits.replace(/^(\+|00)44/, '').replace(/^0/, '');
-    } else if (/^447\d{9}$/.test(digits)) {
-      digits = '0' + digits.slice(2);
+    if (digits.indexOf('00') === 0) { digits = '+' + digits.slice(2); }
+    if (digits.charAt(0) !== '+') {
+      if (/^07\d{9}$/.test(digits)) { return '+44' + digits.slice(1); }
+      if (/^447\d{9}$/.test(digits)) { return '+' + digits; }
+      return '';
     }
-    return /^07\d{9}$/.test(digits) ? '+44' + digits.slice(1) : '';
+    digits = digits.slice(1);
+    if (digits.indexOf('+') !== -1) { return ''; }
+    var code = /^(35|37|38|42)/.test(digits) ? digits.slice(0, 3)
+      : /^([34]\d|27|61|64)/.test(digits) ? digits.slice(0, 2) : '';
+    if (!code) { return ''; }
+    var national = digits.slice(code.length).replace(/^0/, '');
+    if (code === '44') { return /^7\d{9}$/.test(national) ? '+44' + national : ''; }
+    if (!/^[1-9]\d{5,11}$/.test(national) || code.length + national.length > 15) { return ''; }
+    return '+' + code + national;
   }
 
   // The mobile given for this night, so a second challenge needs no typing. Kept on this phone
@@ -1097,7 +1108,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   function savedMobile(ev) {
     try {
       var mobile = window.localStorage.getItem(challengeKey(ev) + '.mobile') || '';
-      return mobile ? '0' + mobile.replace(/^\+44/, '') : '';
+      return mobile.indexOf('+44') === 0 ? '0' + mobile.slice(3) : mobile;
     } catch (e) { return ''; }
   }
 
@@ -1208,9 +1219,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       }
     }
     var typedMobile = el('ch-mobile').value.trim();
-    var mobile = typedMobile ? ukMobile(typedMobile) : '';
+    var mobile = typedMobile ? textMobile(typedMobile) : '';
     if (typedMobile && !mobile) {
-      notice('challenge-notice-slot', 'Check your mobile', 'Use a UK mobile, like 07700 900123, or leave it blank.');
+      notice('challenge-notice-slot', 'Check your mobile', 'Use a UK mobile like 07700 900123, or a European, South African, Australian or New Zealand number starting with +. Or leave it blank.');
       el('ch-mobile').focus();
       return;
     }
