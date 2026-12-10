@@ -179,7 +179,7 @@
     return Object.keys(free).map(function (loc) {
       var f = free[loc];
       var open = !!f.perEmail && (f.hours.weekly || []).some(function (w) { return w.days.indexOf(dow) >= 0 && t >= w.from && t < w.to; });
-      return { locationId: loc, venue: loc, isTest: false, perEmail: f.perEmail, cap: f.cap, laneGap: 120,
+      return { locationId: loc, venue: loc, isTest: false, perEmail: f.perEmail, cap: f.cap, laneGap: 30,
                hours: f.hours, openNow: open, freeSignupMinutes: f.freeSignupMinutes };
     });
   }

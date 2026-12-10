@@ -1060,9 +1060,16 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     text.appendChild(need);
     text.appendChild(document.createTextNode(' Unsubscribe any time. We never sell your email.'));
     el('free-note-minutes').textContent = '+' + fm.perEmail;
-    el('free-note-text').textContent = 'free minutes for your group'
-      + (fm.until === '24:00' ? ' until midnight' : ' until ' + fm.until) + ' today';
+    el('free-note-text').textContent = freeNoteText(fm.until);
     el('free-note').hidden = isMinor();
+  }
+
+  // The words after "+10". Never "until midnight" (Richard, 3 Dec 2026; Johann's office test, 7 Dec:
+  // the pubs close at 23:00): no end time when free minutes run to the end of the day, as on the
+  // board. An earlier end is still said: "until 19:00 today".
+  function freeNoteText(until) {
+    var end = /^([01]\d|2[0-3]):[0-5]\d$/.test(until || '') && until !== '00:00' ? until : null;
+    return 'free minutes for your group' + (end ? ' until ' + end + ' today' : '');
   }
 
   // --- date of birth: typed as DD/MM/YYYY, sent as YYYY-MM-DD ------------------
