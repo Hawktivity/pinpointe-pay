@@ -762,6 +762,12 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
           <input id="ch-email" type="email" autocomplete="email" inputmode="email" maxlength="254">
           <p class="hint" id="ch-email-minor" hidden>Get videos of your best throws by email, once your parent or guardian has given their consent at the board. Nothing else is ever sent.</p>
         </div>
+        <!-- Text me when I'm next (Richard, 10 Dec 2026: the venue is big and people wander). -->
+        <div class="field" id="ch-mobile-field">
+          <label for="ch-mobile">Mobile <span class="opt">optional, to text you when you&rsquo;re next</span></label>
+          <input id="ch-mobile" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="07700 900123">
+          <p class="hint">One text when you reach the front of the queue, so you can go and get a drink. Used for nothing else, and deleted after your game.</p>
+        </div>
         <div class="rules">
           <h2>Before you throw</h2>
           <ul>
@@ -783,6 +789,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       <p class="queue-big wait" id="challenge-wait-big"></p>
       <p class="lede" id="challenge-wait-body"></p>
       <button type="button" id="challenge-again" hidden>Challenge again</button>
+      <p class="privacy" id="challenge-text-note" hidden>Your mobile is used for that one text, then deleted.</p>
       <p class="privacy">Keep this page open, or scan the board&rsquo;s code again to see where you are.</p>
     </div>
   </section>
@@ -1066,6 +1073,34 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     } catch (e) { /* the URL still carries the attempt back from Stripe */ }
   }
 
+  // A UK mobile in E.164 (+447700900123), or '' if it is not one. The same rules as the
+  // server's supabase/functions/_shared/uk-mobile.ts; keep the two the same.
+  function ukMobile(value) {
+    var digits = String(value || '').trim().replace(/[^\d+]/g, '');
+    if (/^(\+|00)44/.test(digits)) {
+      digits = '0' + digits.replace(/^(\+|00)44/, '').replace(/^0/, '');
+    } else if (/^447\d{9}$/.test(digits)) {
+      digits = '0' + digits.slice(2);
+    }
+    return /^07\d{9}$/.test(digits) ? '+44' + digits.slice(1) : '';
+  }
+
+  // The mobile given for this night, so a second challenge needs no typing. Kept on this phone
+  // only, for this event.
+  function keepMobile(ev, mobile) {
+    try {
+      if (mobile) { window.localStorage.setItem(challengeKey(ev) + '.mobile', mobile); }
+      else { window.localStorage.removeItem(challengeKey(ev) + '.mobile'); }
+    } catch (e) { /* typed again next time */ }
+  }
+
+  function savedMobile(ev) {
+    try {
+      var mobile = window.localStorage.getItem(challengeKey(ev) + '.mobile') || '';
+      return mobile ? '0' + mobile.replace(/^\+44/, '') : '';
+    } catch (e) { return ''; }
+  }
+
   function priceText(minor, currency) {
     var symbol = (currency || 'GBP').toUpperCase() === 'GBP' ? '£' : (currency + ' ');
     return symbol + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
@@ -1085,6 +1120,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       el('ch-email').value = saved.email || '';
       el('ch-age-adult').checked = saved.adultConfirmed === true;
     }
+    el('ch-mobile').value = savedMobile(ev);
 
     show('challenge');
 
@@ -1171,6 +1207,13 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         return;
       }
     }
+    var typedMobile = el('ch-mobile').value.trim();
+    var mobile = typedMobile ? ukMobile(typedMobile) : '';
+    if (typedMobile && !mobile) {
+      notice('challenge-notice-slot', 'Check your mobile', 'Use a UK mobile, like 07700 900123, or leave it blank.');
+      el('ch-mobile').focus();
+      return;
+    }
     if (!el('ch-disclaimer').checked) {
       notice('challenge-notice-slot', 'One more thing', 'Tick to accept the Entry Terms before you throw.');
       el('ch-disclaimer').focus();
@@ -1186,6 +1229,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     var body = { action: 'checkout', code: code, attempt: attempt, firstName: firstName, email: email,
                  acceptedDisclaimer: true, termsVersion: TERMS_VERSION };
     if (age === 'adult') { body.adult = true; } else { body.dateOfBirth = dateOfBirth; }
+    if (mobile) { body.mobile = mobile; }
+    keepMobile(challengeEvent, mobile);
     challengePost(body)
       .then(function (res) {
         var data = res.data || {};
@@ -1220,6 +1265,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     el('challenge-wait-heading').textContent = 'Checking your payment…';
     el('challenge-wait-big').textContent = '';
     el('challenge-wait-body').textContent = '';
+    el('challenge-text-note').hidden = !savedMobile(challengeEvent);
     if (challengeTimer) { window.clearInterval(challengeTimer); }
     var ask = function () {
       challengePost({ action: 'status', code: code, attempt: attempt, eventId: challengeEvent.id })
@@ -1263,7 +1309,11 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       heading.textContent = 'You’re in the queue, ' + data.firstName;
       big.className = 'queue-big wait';
       big.textContent = data.ahead === 1 ? '1 ahead' : data.ahead + ' ahead';
-      text.textContent = 'About ' + (data.ahead * 6) + ' minutes. Stay close to the board: not there when you’re called and you lose your place (your money comes back).';
+      // Not there when called = back of the queue, still paid (Richard, 8 Dec 2026). With a mobile
+      // given, a text says when they are next (10 Dec 2026), so they need not hover.
+      text.textContent = 'About ' + (data.ahead * 6) + ' minutes. ' + (savedMobile(challengeEvent)
+        ? 'We’ll text you when you’re next. Not at the board when you’re called? You go to the back of the queue.'
+        : 'Stay close to the board: not there when you’re called and you go to the back of the queue.');
     } else if (data.status === 'queued' || data.status === 'called') {
       heading.textContent = data.status === 'called' ? 'Your go, ' + data.firstName + '!' : 'You’re next, ' + data.firstName;
       big.textContent = data.status === 'called' ? 'GO!' : 'NEXT';
