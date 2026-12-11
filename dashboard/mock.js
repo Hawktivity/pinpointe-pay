@@ -147,6 +147,24 @@
     var first = r.people.filter(function (p) { return !p.under18; })[0];
     if (first) first.heardFrom = r.heardFrom;
   });
+  // Where each group came from (11 Dec 2026), by the database's priority: codes, vouchers, the
+  // free first go, the queue, what they said, unknown. Made up from what each row already holds.
+  var STAFF = [['Georgia', 'GEORGIA2'], ['Katy', 'KATY2'], ['Ruth', 'RUTH2'], ['Sam', 'SAM7']];
+  rows.forEach(function (r, k) {
+    var first = (r.activations || [])[0];
+    var x = rnd();
+    if (first && first.voucher) r.source = { kind: 'voucher', label: first.voucher.batch };
+    else if (first && first.paidVia === 'free') r.source = { kind: 'free' };
+    else if (first && first.paidVia === 'card' && x < 0.18) {
+      var st = pick(STAFF);
+      r.source = { kind: 'staff', person: st[0], code: st[1], reversed: false, rewardMinor: 200, offMinor: Math.round(first.priceMinor * 0.25) };
+    } else if (first && first.paidVia === 'card' && x < 0.26) r.source = { kind: 'leaflet', code: 'EPSOM', reversed: false, rewardMinor: 0, offMinor: Math.round(first.priceMinor * 0.25) };
+    else if (first && first.paidVia === 'card' && x < 0.36) r.source = { kind: 'queue', src: rnd() < 0.6 ? 'qr' : null };
+    else if (r.heardFrom) r.source = { kind: 'heard', heardFrom: r.heardFrom };
+    else r.source = { kind: 'unknown' };
+    r.heardVia = r.heardFrom ? (rnd() < 0.4 ? 'phone' : 'board') : null;
+    r.returning = r.uploaded ? rnd() < 0.15 : null;
+  });
   rows.sort(function (a, b) { return b.startedAt < a.startedAt ? -1 : 1; });
 
   window.DASHBOARD_MOCK = {

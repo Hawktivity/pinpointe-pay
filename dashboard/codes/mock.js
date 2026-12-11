@@ -176,6 +176,25 @@
 
       if (name === 'dashboard_codes') return { data: dashboard(args), error: null };
 
+      // Per person (11 Dec 2026), made from the same made-up codes.
+      if (name === 'dashboard_staff_earnings') {
+        var d = dashboard(args), byPerson = {};
+        d.codes.filter(function (c) { return c.kind === 'staff'; }).forEach(function (c) {
+          var k = c.personName + '|' + c.locationIds[0];
+          var p = byPerson[k] || (byPerson[k] = { name: c.personName, locationId: c.locationIds[0], venueName: nameOf(c.locationIds[0]),
+            codes: [], unusedLiveCodes: [], groupsMonth: 0, groupsAll: 0, earnedMonthMinor: 0, earnedAllMinor: 0,
+            reversedMonthMinor: 0, reversedAllMinor: 0, lastUsedAt: null });
+          p.codes.push({ code: c.code, retired: !!c.retiredAt, used: c.total.groups });
+          if (!c.retiredAt && !c.total.groups) p.unusedLiveCodes.push(c.code);
+          p.groupsMonth += c.month.groups; p.groupsAll += c.total.groups;
+          p.earnedMonthMinor += c.month.owedMinor; p.earnedAllMinor += c.total.owedMinor;
+          if (c.total.groups) p.lastUsedAt = new Date(Date.now() - 2 * 864e5).toISOString();
+        });
+        var people = Object.keys(byPerson).map(function (k) { return byPerson[k]; });
+        if (people[0]) { people[0].reversedAllMinor = 200; }
+        return { data: { ok: true, month: d.month, people: people }, error: null };
+      }
+
       if (name === 'codes_add_staff') {
         var first = firstName(args.p_first_name);
         if (!/[A-Za-z]/.test(first)) return { data: { ok: false, error: 'A first name needs at least one letter.' } };
