@@ -210,6 +210,9 @@ select, .small {
 .chip.clips { border-color: #2d4f73; color: #bcd6f2; }
 .chip.clips svg { width: 13px; height: 10px; flex: none; }
 .chip.heard { border-color: #3d5a3a; color: #cfe8c8; }
+.chip.source { border-color: #4f4470; color: #dcd2f7; }
+.chip.source.unknown { border-color: var(--line); color: var(--dimmer); }
+.chip.returning { border-color: #2f5a5a; color: #c4ecec; }
 .heard-note { margin: 10px 0 0; }
 .charts > .panel.heard-panel { grid-column: 1 / -1; }
 .heard-panel .bar-row { grid-template-columns: minmax(120px, 210px) minmax(0, 1fr); }
@@ -299,6 +302,7 @@ select, .small {
         <a id="ambassadors-link" class="link" href="ambassadors/" hidden>Ambassadors</a>
         <a id="bookings-link" class="link" href="bookings/" hidden>Bookings</a>
         <a id="venue-link" class="link" href="venue/" hidden>Venue view</a>
+        <a id="growth-link" class="link" href="growth/">Growth</a>
         <a id="codes-link" class="link" href="codes/">Codes</a>
         <a id="access-link" class="link" href="access/">Staff access</a>
         <a id="testing-link" class="link" href="testing/" hidden>Testing</a>
@@ -885,6 +889,31 @@ select, .small {
     for (var i = 0; i < HEARD.length; i++) { if (HEARD[i][0] === v) return HEARD[i][1]; }
     return v;
   }
+  // Where a group came from (what brings groups in, 11 Dec 2026): one source per session, worked
+  // out by the database in this order: staff code, leaflet code, package code, voucher batch,
+  // free first go, the queue, their heard-from answer, unknown. The answer has its own chip, so a
+  // group whose only source is what they said shows that chip alone.
+  function sourceLabel(src) {
+    if (!src) return null;
+    switch (src.kind) {
+      case 'staff': return 'Code: ' + (src.person || 'staff') + ' (' + src.code + ')' + (src.reversed ? ' · refunded' : '');
+      case 'leaflet': return 'Leaflet ' + src.code + (src.reversed ? ' · refunded' : '');
+      case 'package': return 'Package: ' + src.label;
+      case 'voucher': return 'Voucher: ' + src.label;
+      case 'free': return 'Free first go';
+      case 'queue': return 'Queue' + (src.src ? ' (' + (src.src === 'qr' ? 'table QR' : src.src) + ')' : '');
+      case 'heard': return 'Said: ' + heardLabel(src.heardFrom);
+      case 'unknown': return 'Source unknown';
+    }
+    return src.kind;
+  }
+  function sourceChip(r) {
+    var src = r.source;
+    if (!src || src.kind === 'heard') return null;
+    return h('span', { class: 'chip source' + (src.kind === 'unknown' ? ' unknown' : ''),
+                       title: 'Where this group came from', text: sourceLabel(src) });
+  }
+
   // A new group: a session whose first activation started it (kind new), not a private event.
   function isNewGroup(r) {
     return !r.privateEvent && (r.activations || []).some(function (a) { return a.kind === 'new'; });
@@ -998,7 +1027,10 @@ select, .small {
     });
     if (!acts.length) chips.push(h('span', { class: 'chip' }, h('i', { class: 'sw none' }), 'No payment on record'));
     if (r.clipsEmailsSent) chips.push(clipsChip(r));
-    if (r.heardFrom) chips.push(h('span', { class: 'chip heard', title: 'How did you hear about us?', text: 'Heard: ' + heardLabel(r.heardFrom) }));
+    var srcChip = sourceChip(r);
+    if (srcChip) chips.push(srcChip);
+    if (r.heardFrom) chips.push(h('span', { class: 'chip heard', title: 'How did you hear about us?' + (r.heardVia ? ' (answered on the ' + r.heardVia + ')' : ''), text: 'Heard: ' + heardLabel(r.heardFrom) }));
+    if (r.returning) chips.push(h('span', { class: 'chip returning', title: 'Someone in this group played on an earlier session', text: 'Returning' }));
     if (r.isTest) chips.push(h('span', { class: 'chip flag', text: 'Test' }));
 
     var fromBoard = r.uploaded && (r.played > 0 || r.registered > 0);
@@ -1228,7 +1260,7 @@ select, .small {
     var rows = visible();
     var head = ['date', 'start', 'end', 'venue', 'board', 'session_id', 'test', 'people_played', 'under_18', 'registered', 'paid_for',
       'began_with', 'card_paid', 'voucher_value', 'refunded_overpaid_shares', 'voucher_codes', 'minutes_bought',
-      'minutes_on_board', 'games_count', 'games', 'people', 'paid_by', 'clips_emails_sent', 'heard_from', 'new_group'];
+      'minutes_on_board', 'games_count', 'games', 'people', 'paid_by', 'clips_emails_sent', 'heard_from', 'new_group', 'source', 'returning'];
     var out = [head];
     rows.forEach(function (r) {
       out.push([
@@ -1241,7 +1273,7 @@ select, .small {
         (r.guestList || []).map(function (p) { return p.name; }).filter(Boolean).join('; '),
         payerNamesOf(r).join('; '),
         r.clipsEmailsSent,
-        r.heardFrom || '', isNewGroup(r) ? 'yes' : 'no'
+        r.heardFrom || '', isNewGroup(r) ? 'yes' : 'no', sourceLabel(r.source) || '', r.returning ? 'yes' : (r.returning === false ? 'no' : '')
       ]);
     });
     var csv = out.map(function (line) {
@@ -1277,6 +1309,7 @@ select, .small {
     // Staff, leaflet and package codes (Got a Code?, Dec 2026). Its functions answer every
     // dashboard viewer (dashboard_viewer_ok()), so the link is for everybody who got this far.
     if (MOCK) $('codes-link').href = 'codes/?mock';
+    if (MOCK) $('growth-link').href = 'growth/?mock';
     // Opening a board's desktop for staff (3 Dec 2026): dashboard_staff_access() answers every
     // dashboard viewer too -- Brian and Matt are the ones at the boards.
     if (MOCK) $('access-link').href = 'access/?mock';

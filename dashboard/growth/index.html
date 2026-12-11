@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>What brings groups in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500;600&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   What brings groups in (11 Dec 2026): new groups per week per pub, stacked by where each
+   came from, with what we did (campaigns) marked on the weeks. Same look as the sessions
+   dashboard. The numbers are small (10-30 new groups a week a pub), so the page shows weeks
+   and markers and never claims a lift.
+
+   Source colours: the dark steps of the reference categorical palette, fixed order, validated
+   on this surface (#1b1b22, all checks pass, worst adjacent CVD dE 10.1). Unknown is a
+   neutral grey, not a hue.
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a; --ink-2: #1b1b22; --ink-3: #24242c; --line: #2c2c34; --grid: #2a2a32;
+  --brick: #a8433f; --brick-lit: #c0504b; --warn: #d08a2c;
+  --paper: #f0f0f2; --dim: #9b9ba4; --dimmer: #74747e;
+  --s-staff: #338ced; --s-leaflet: #e76624; --s-package: #00a888; --s-voucher: #d28e05;
+  --s-free: #e24d8b; --s-queue: #0aac23; --s-said: #9887ef; --s-unknown: #55555f;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: linear-gradient(168deg, #17171d 0%, #101015 100%) fixed var(--ink);
+  color: var(--paper); font-family: var(--body); -webkit-font-smoothing: antialiased;
+}
+.shell { max-width: 1200px; margin: 0 auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px)); }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--dim); max-width: 75ch; }
+b { color: var(--paper); font-weight: 600; }
+.eyebrow { font: 600 11px/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dimmer); }
+h1 { font: 400 40px/1.02 var(--display); text-transform: uppercase; margin: 0; letter-spacing: .01em; }
+h2 { font: 600 11px/1.2 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--dim); margin: 0; }
+h3 { font: 600 13px/1.2 var(--body); margin: 0; color: var(--paper); }
+.gate { max-width: 440px; margin: 12vh auto 0; display: flex; flex-direction: column; gap: 22px; }
+.primary { width: 100%; min-height: 54px; border: 0; border-radius: 12px; background: var(--brick); color: #fff; font: 600 15px/1 var(--body); letter-spacing: .04em; display: inline-flex; align-items: center; justify-content: center; gap: 12px; }
+.primary:hover { background: var(--brick-lit); }
+.primary:disabled { opacity: .55; cursor: default; }
+.primary.small-primary { width: auto; min-height: 38px; padding: 0 16px; font-size: 13px; border-radius: 10px; }
+.link { background: none; border: 0; padding: 6px 0; font: 500 13px/1 var(--body); color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dimmer); }
+.link:hover { color: var(--paper); }
+.error { color: #f0a29e; font-weight: 500; }
+.center { text-align: center; color: var(--dim); margin-top: 20vh; font-size: 14px; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.top .who { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.top .who .email { color: var(--paper); font-weight: 500; overflow-wrap: anywhere; }
+.envtag { font: 600 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; background: var(--warn); color: #111; padding: 4px 6px; border-radius: 4px; margin-left: 10px; vertical-align: 8px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 16px 0; }
+.seg { display: inline-flex; background: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.seg button { border: 0; background: none; padding: 8px 12px; border-radius: 7px; font: 600 12px/1 var(--body); color: var(--dim); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--ink-3); color: var(--paper); }
+select, .small, input[type=text], input[type=date], input[type=number] {
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; color: var(--paper);
+  font: 600 12px/1 var(--body); padding: 10px 12px; min-height: 38px;
+}
+input[type=text], input[type=date], input[type=number] { font-weight: 500; font-size: 13px; width: 100%; }
+.small:hover { background: var(--ink-3); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--brick); margin: 0; }
+.spacer { flex: 1 1 auto; }
+.stamp { font-size: 12px; color: var(--dimmer); white-space: nowrap; }
+.banner { background: #3a1f1e; border: 1px solid #5a2c2a; color: #f0c6c3; border-radius: 10px; padding: 12px 14px; font-size: 13px; margin-bottom: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 15px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tile .label { font: 500 12px/1.2 var(--body); color: var(--dim); }
+.tile .value { font: 600 26px/1 var(--body); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tile .sub { font-size: 12px; color: var(--dimmer); line-height: 1.35; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.grid2 > .panel { margin-top: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.note { font-size: 12px; color: var(--dimmer); line-height: 1.45; }
+.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+.chart { position: relative; width: 100%; min-height: 240px; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--dimmer); font: 500 11px var(--body); }
+.chart text.mk { fill: var(--paper); font: 600 10px var(--body); }
+.empty { color: var(--dimmer); font-size: 13px; padding: 24px 0; text-align: center; }
+.markers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px; font-size: 12px; color: var(--dim); }
+.markers li { display: flex; gap: 8px; align-items: baseline; }
+.num { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ink-3); border: 1px solid var(--dimmer); color: var(--paper); font: 600 10px/1 var(--body); padding: 0 4px; flex: none; }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; font: 600 11px/1.2 var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--dimmer); padding: 6px 10px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--grid); color: var(--dim); vertical-align: top; }
+table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.t td.n { color: var(--paper); }
+table.t td.name { color: var(--paper); }
+table.t td .sub { display: block; font-size: 11px; color: var(--dimmer); margin-top: 2px; }
+table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 600; color: var(--paper); }
+.scroll { overflow-x: auto; }
+.tip { position: fixed; z-index: 10; pointer-events: none; background: #0d0d11; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--paper); line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,.4); max-width: 300px; }
+.tip .t { font-weight: 600; margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 10px; justify-content: space-between; color: var(--dim); }
+.tip .r b { font-variant-numeric: tabular-nums; }
+.tip .r span { display: inline-flex; align-items: center; gap: 6px; }
+.camp-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
+@media (max-width: 760px) { .camp-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.camp-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--dim); }
+.camp-form .wide { grid-column: 1 / -1; }
+.camp-form fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: var(--dim); }
+.camp-form fieldset legend { font-size: 12px; margin-bottom: 6px; }
+.row-actions { display: flex; gap: 10px; white-space: nowrap; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0d0d11; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; z-index: 20; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div id="loading" class="center">Loading&hellip;</div>
+
+  <section id="signin" class="gate" hidden>
+    <div class="eyebrow">GroupDarts · Team</div>
+    <h1>What brings groups in</h1>
+    <p>New groups per week at each pub, where each came from, and what we did. Sign in with your Hawktivity Google account.</p>
+    <button id="signin-btn" class="primary" type="button">Sign in with Google</button>
+    <p id="signin-error" class="error" hidden></p>
+  </section>
+
+  <section id="denied" class="gate" hidden>
+    <div class="eyebrow">GroupDarts · Team</div>
+    <h1>Not on the list</h1>
+    <p><b id="denied-email"></b> can't open the dashboard. Use your Hawktivity Google account, or ask Richard to add this one.</p>
+    <button id="denied-switch" class="primary" type="button">Use another Google account</button>
+    <button id="denied-out" class="link" type="button">Sign out</button>
+  </section>
+
+  <section id="app" hidden>
+    <header class="top">
+      <div>
+        <div class="eyebrow">GroupDarts · Team</div>
+        <h1>What brings groups in<span id="envtag" class="envtag" hidden></span></h1>
+      </div>
+      <div class="who">
+        <span class="email" id="who-email"></span>
+        <a id="dash-link" class="link" href="../">Sessions dashboard</a>
+        <a id="codes-link" class="link" href="../codes/">Codes</a>
+        <button id="signout" class="link" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <div class="filters">
+      <div class="seg" role="group" aria-label="Period">
+        <button type="button" data-range="8w">8 weeks</button>
+        <button type="button" data-range="13w">13 weeks</button>
+        <button type="button" data-range="all">All time</button>
+      </div>
+      <select id="venue" aria-label="Venue"><option value="all">Both pubs</option></select>
+      <label class="check"><input type="checkbox" id="tests"> Include tests</label>
+      <span class="spacer"></span>
+      <span class="stamp" id="stamp"></span>
+      <button class="small" id="refresh" type="button">Refresh</button>
+    </div>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>New groups per week</h2>
+        <div class="legend" id="legend"></div>
+      </div>
+      <p class="note">A new group is a session that began with a payment, a code or free minutes (private events left out). Each is counted once, under one source: a staff code, then a leaflet code, a package code, a voucher batch, the free first go, the queue, what they said when they signed up, else unknown. Weeks start on Monday. These are small numbers: read the weeks and the markers, not a lift from any one week.</p>
+      <div class="multiples" id="weekly"></div>
+      <ul class="markers" id="markers"></ul>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>By source</h2><span class="note" id="source-period"></span></div>
+      <div class="scroll"><table class="t" id="source-table"></table></div>
+      <p class="note">Paid: card takings from these groups (first game and anything after). Extended: groups that bought more time. Cost: campaigns marked as feeding the source, plus staff rewards (£2 a group) and the code discounts given. Cost per paying group divides it by the groups that paid anything by card.</p>
+    </section>
+
+    <div class="grid2">
+      <section class="panel">
+        <h2>Free first go: did they stay?</h2>
+        <div id="free"></div>
+      </section>
+      <section class="panel">
+        <h2>What they said, board vs phone</h2>
+        <div class="scroll"><table class="t" id="heard-table"></table></div>
+        <p class="note">"How did you hear about us?" for new groups. Phone: answered on a phone sign-up. Board: answered on the board's own screen (its card is not released yet, so expect few).</p>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Scans and tagged links</h2></div>
+      <div class="scroll"><table class="t" id="links-table"></table></div>
+      <p class="note">groupdarts.com counts each scan of a printed QR (/qr/…) and each visit that arrives with ?src= (for example the Meta boost's link, ?src=meta), per day. A scan is not a group: compare with the Queue (table QR) row above.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>What we did</h2>
+        <button class="small" id="camp-add" type="button">+ Add</button>
+      </div>
+      <form class="camp-form" id="camp-form" autocomplete="off" novalidate hidden>
+        <label class="wide">Name<input type="text" id="cf-name" maxlength="80" placeholder="Beer mats at The Rising Sun"></label>
+        <label>Kind<select id="cf-channel"></select></label>
+        <label>Counts toward<select id="cf-feeds"></select></label>
+        <label>Started<input type="date" id="cf-start"></label>
+        <label>Ended (optional)<input type="date" id="cf-end"></label>
+        <label>Cost £<input type="number" id="cf-cost" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+        <fieldset class="wide" id="cf-venues"><legend>Where (none ticked = every venue)</legend></fieldset>
+        <label class="wide">Note<input type="text" id="cf-note" maxlength="500"></label>
+        <p class="error wide" id="cf-error" hidden></p>
+        <div class="wide row-actions">
+          <button class="primary small-primary" id="cf-save" type="submit">Save</button>
+          <button class="link" id="cf-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+      <div class="scroll"><table class="t" id="camp-table"></table></div>
+    </section>
+  </section>
+</div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>window.PAY_MOCK_SCRIPT = '../mock.js';</script>
+<script src="../../config.js"></script>
+<script>if (window.DASHBOARD_MOCK) document.write('<script src="mock.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+        integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
+        crossorigin="anonymous"></script>
+<script>
+/* -----------------------------------------------------------------------------
+ * Reads dashboard_sessions (the same rows as the sessions page, each with its 'source') and
+ * dashboard_growth (campaigns and link counts); writes campaigns through
+ * dashboard_campaign_save / _delete. All answer dashboard viewers only (dashboard_viewer_ok,
+ * pinpointe-supabase 20261211120000); nothing on this page is a security boundary.
+ * -------------------------------------------------------------------------- */
+(function () {
+  'use strict';
+  var CFG = window.PAY_CONFIG || {};
+  var MOCK = window.DASHBOARD_MOCK || null;
+  var GMOCK = window.GROWTH_MOCK || null;
+  var TZ = 'Europe/London';
+  var $ = function (id) { return document.getElementById(id); };
+  var VIEWS = ['loading', 'signin', 'denied', 'app'];
+  function show(v) { VIEWS.forEach(function (x) { $(x).hidden = x !== v; }); }
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      if (Array.isArray(c)) c.forEach(function (x) { if (x != null && x !== false) el.append(x); });
+      else el.append(c);
+    }
+    return el;
+  }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function s(tag, attrs) { var el = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); }); return el; }
+
+  var gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+  function money(minor) { return gbp.format((minor || 0) / 100); }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + '%' : '–'; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
+  var fmtShort = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short' });
+  var fmtTime = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  var fmtKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+  function dayKey(d) { return fmtKey.format(d); }
+  // A UK calendar day (YYYY-MM-DD) as a plain UTC date, for whole-day arithmetic.
+  function utcDay(key) { var p = key.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function keyOf(d) { return d.toISOString().slice(0, 10); }
+  function mondayOf(key) { var d = utcDay(key); var dow = (d.getUTCDay() + 6) % 7; return keyOf(new Date(d.getTime() - dow * 864e5)); }
+  function shortDay(key) { var d = utcDay(key); return d.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]; }
+
+  // ---- sources: the database's order, which is also the stack order (bottom up) ----------------
+  var SOURCES = [
+    ['staff', 'Staff code'], ['leaflet', 'Leaflet code'], ['package', 'Package code'], ['voucher', 'Voucher batch'],
+    ['free', 'Free first go'], ['queue', 'Queue (pub page)'], ['said', 'What they said'], ['unknown', 'Unknown']
+  ];
+  var SOURCE_NAME = {}; SOURCES.forEach(function (x) { SOURCE_NAME[x[0]] = x[1]; });
+  var HEARD = [['friend', 'A friend'], ['staff', 'Pub staff'], ['leaflet', 'Leaflet, poster or table card'],
+    ['social', 'Instagram, Facebook or TikTok'], ['google', 'Google'], ['saw_board', 'Just saw the board'], ['played_before', "I've played before"]];
+  var HEARD_NAME = {}; HEARD.forEach(function (x) { HEARD_NAME[x[0]] = x[1]; });
+  var CHANNELS = [['staff', 'Staff'], ['print', 'Print'], ['press', 'Press'], ['social', 'Social post'], ['paid_social', 'Paid social'],
+    ['offer', 'Offer'], ['event', 'Event'], ['other', 'Other']];
+  var CHANNEL_NAME = {}; CHANNELS.forEach(function (x) { CHANNEL_NAME[x[0]] = x[1]; });
+  var FEEDS = [['', 'Nothing in particular'], ['staff', 'Staff codes'], ['leaflet', 'Leaflet codes'], ['package', 'Package codes'],
+    ['voucher', 'Voucher batches'], ['free', 'Free first go'], ['queue', 'Queue (pub page)']]
+    .concat(HEARD.map(function (x) { return ['heard:' + x[0], 'Said: ' + x[1]]; }));
+  var FEEDS_NAME = {}; FEEDS.forEach(function (x) { FEEDS_NAME[x[0]] = x[1]; });
+  function sourceKey(src) { var k = src && src.kind; return k === 'heard' ? 'said' : (SOURCE_NAME[k] ? k : 'unknown'); }
+  // A row of the source table: the said ones split by answer.
+  function rowKey(src) { return src && src.kind === 'heard' ? 'heard:' + src.heardFrom : sourceKey(src); }
+  function rowName(key) {
+    if (key.indexOf('heard:') === 0) return 'Said: ' + (HEARD_NAME[key.slice(6)] || key.slice(6));
+    return SOURCE_NAME[key] || key;
+  }
+
+  // ---- state -----------------------------------------------------------------------------------
+  var state = { range: '8w', venue: 'all', tests: false, rows: [], events: [], growth: null, email: '', loadedAt: null, editing: null };
+  try {
+    var saved = JSON.parse(localStorage.getItem('hawktivity-growth-prefs') || '{}');
+    if (['8w', '13w', 'all'].indexOf(saved.range) >= 0) state.range = saved.range;
+    if (typeof saved.venue === 'string') state.venue = saved.venue;
+    if (typeof saved.tests === 'boolean') state.tests = saved.tests;
+  } catch (e) {}
+  function savePrefs() { try { localStorage.setItem('hawktivity-growth-prefs', JSON.stringify({ range: state.range, venue: state.venue, tests: state.tests })); } catch (e) {} }
+
+  // The first Monday shown (a UK date), or null for all time.
+  function rangeStartKey() {
+    if (state.range === 'all') return null;
+    var weeks = state.range === '13w' ? 13 : 8;
+    var thisMon = mondayOf(dayKey(new Date()));
+    return keyOf(new Date(utcDay(thisMon).getTime() - (weeks - 1) * 7 * 864e5));
+  }
+  function rangeFrom() {
+    var k = rangeStartKey();
+    // A little before the Monday in UTC, so a session just after UK midnight is not lost; the
+    // page filters by UK day itself.
+    return k ? new Date(utcDay(k).getTime() - 2 * 3600e3) : null;
+  }
+
+  // ---- auth (as the sessions dashboard: implicit flow, same storage key) ---------------------------
+  var returningFromGoogle = /(^|[#&?])(access_token|code)=/.test(location.hash + '&' + location.search);
+  var sb = null;
+  if (!MOCK && window.supabase && CFG.supabaseUrl) {
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.anonKey, {
+      auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'hawktivity-dashboard-auth' }
+    });
+  }
+  function signIn() {
+    $('signin-btn').disabled = true;
+    sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })
+      .then(function (r) { if (r.error) { $('signin-btn').disabled = false; signinError(r.error.message); } });
+  }
+  function signOut() { if (MOCK) { show('signin'); return Promise.resolve(); } return sb.auth.signOut().then(function () { show('signin'); $('signin-btn').disabled = false; }); }
+  function signinError(m) { var e = $('signin-error'); e.textContent = m; e.hidden = !m; }
+  var currentUser = null;
+  function onSession(session) {
+    if (location.hash.indexOf('access_token') >= 0) history.replaceState(null, '', location.pathname);
+    if (!session) {
+      currentUser = null; show('signin'); $('signin-btn').disabled = false;
+      if (returningFromGoogle) signinError('Google signed you in, but this browser did not keep the login. Open the link in Safari or Chrome itself, and allow website data for this site.');
+      returningFromGoogle = false;
+      return;
+    }
+    returningFromGoogle = false;
+    if (currentUser === session.user.id) return;
+    currentUser = session.user.id;
+    state.email = session.user.email || '';
+    enter();
+  }
+
+  // ---- loading ---------------------------------------------------------------------------------------
+  function rpc(name, args) {
+    if (MOCK) return Promise.resolve(GMOCK.rpc(name, args));
+    return sb.rpc(name, args);
+  }
+  var loading = false;
+  function load() {
+    if (loading) return;
+    loading = true; $('refresh').disabled = true;
+    var from = rangeFrom();
+    var iso = from ? from.toISOString() : null;
+    var rowsP = MOCK ? Promise.resolve({ data: MOCK.rows(from), error: null }) : sb.rpc('dashboard_sessions', { p_from: iso, p_to: null });
+    var eventsP = MOCK ? Promise.resolve(MOCK.events ? MOCK.events(from) : [])
+      : sb.rpc('dashboard_private_events', { p_from: iso, p_to: null }).then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; });
+    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso })]).then(function (all) {
+      loading = false; $('refresh').disabled = false;
+      var r = all[0], g = all[2];
+      var denied = (r.error && r.error.code === '42501') || (g.error && g.error.code === '42501');
+      if (denied) { $('denied-email').textContent = state.email; show('denied'); return; }
+      if (r.error || g.error) { banner('Could not load: ' + ((r.error || g.error).message || 'unknown error')); return; }
+      $('banner').hidden = true;
+      var evSessions = {};
+      (all[1] || []).forEach(function (ev) { (ev.sessions || []).forEach(function (sid) { evSessions[ev.locationId + '/' + sid] = true; }); });
+      state.rows = (r.data || []).map(function (x) { return derive(x, evSessions); });
+      state.growth = g.data || { campaigns: [], linkHits: [], venues: [] };
+      state.loadedAt = new Date();
+      fillVenues();
+      render();
+    }, function (err) {
+      loading = false; $('refresh').disabled = false;
+      banner('Could not reach the database. ' + (err && err.message ? err.message : ''));
+    });
+  }
+  function banner(t) { $('banner').textContent = t; $('banner').hidden = false; }
+
+  function derive(r, evSessions) {
+    var acts = r.activations || [];
+    var x = { raw: r, venue: r.venue, locationId: r.locationId, isTest: r.isTest, start: new Date(r.startedAt),
+              source: r.source || { kind: 'unknown' }, heardFrom: r.heardFrom || null, heardVia: r.heardVia || null,
+              returning: r.returning };
+    x.day = dayKey(x.start);
+    x.week = mondayOf(x.day);
+    x.privateEvent = !!(r.sessionId && evSessions[r.locationId + '/' + r.sessionId]);
+    x.newGroup = !x.privateEvent && acts.some(function (a) { return a.kind === 'new'; });
+    x.cardMinor = 0; x.extended = false; x.firstFree = false;
+    var first = acts.filter(function (a) { return a.kind === 'new'; })[0];
+    x.firstFree = !!first && first.paidVia === 'free';
+    acts.forEach(function (a) {
+      if (a.paidVia === 'card') x.cardMinor += (a.priceMinor || 0) - (a.compMinor || 0);
+      if (a.kind === 'ext') x.extended = true;
+    });
+    x.paidAfterFree = x.firstFree && acts.some(function (a) { return a.paidVia === 'card'; });
+    x.key = sourceKey(x.source);
+    x.rowKey = rowKey(x.source);
+    return x;
+  }
+
+  function groups() {
+    var startKey = rangeStartKey();
+    return state.rows.filter(function (r) {
+      return r.newGroup && (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue)
+        && (!startKey || r.day >= startKey);
+    });
+  }
+
+  function venues() {
+    var seen = {};
+    state.rows.forEach(function (r) { if (r.newGroup && (state.tests || !r.isTest)) seen[r.locationId] = r.venue; });
+    ((state.growth && state.growth.venues) || []).forEach(function (v) { if (!seen[v.locationId] && v.name && v.name !== v.locationId) seen[v.locationId] = seen[v.locationId] || null; });
+    return Object.keys(seen).filter(function (k) { return seen[k]; }).map(function (k) { return { locationId: k, name: seen[k] }; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  function venueName(id) {
+    var v = venues().filter(function (x) { return x.locationId === id; })[0];
+    if (v) return v.name;
+    var g = ((state.growth && state.growth.venues) || []).filter(function (x) { return x.locationId === id; })[0];
+    return g && g.name && g.name !== id ? g.name : 'another venue';
+  }
+  function fillVenues() {
+    var sel = $('venue');
+    while (sel.options.length > 1) sel.remove(1);
+    venues().forEach(function (v) { sel.append(h('option', { value: v.locationId, text: v.name })); });
+    if (state.venue !== 'all' && !venues().some(function (v) { return v.locationId === state.venue; })) state.venue = 'all';
+    sel.value = state.venue;
+    sel.options[0].text = venues().length === 2 ? 'Both pubs' : 'All venues';
+  }
+
+  // Campaigns that touch the period and the venue chosen.
+  function campaignsIn(startKey, endKey, venueId) {
+    return ((state.growth && state.growth.campaigns) || []).filter(function (c) {
+      var venueOk = !venueId || venueId === 'all' || !(c.locationIds || []).length || c.locationIds.indexOf(venueId) >= 0;
+      if (!venueOk) return false;
+      // Dated, started by the end, and (with an end date) not over before the start. One with no
+      // end date is still going.
+      if (!c.startsOn) return false;
+      if (endKey && c.startsOn > endKey) return false;
+      if (startKey && c.endsOn && c.endsOn < startKey) return false;
+      return true;
+    });
+  }
+
+  // ---- render -----------------------------------------------------------------------------------------
+  function render() {
+    document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === state.range)); });
+    $('tests').checked = state.tests;
+    $('stamp').textContent = state.loadedAt ? 'Updated ' + fmtTime.format(state.loadedAt) : '';
+    var g = groups();
+    renderTiles(g);
+    renderLegend();
+    renderWeekly(g);
+    renderSources(g);
+    renderFree(g);
+    renderHeard(g);
+    renderLinks();
+    renderCampaigns();
+  }
+
+  function tile(label, value, sub) {
+    return h('div', { class: 'tile' }, h('div', { class: 'label', text: label }), h('div', { class: 'value', text: value }), sub ? h('div', { class: 'sub', text: sub }) : null);
+  }
+  function renderTiles(g) {
+    var paying = g.filter(function (r) { return r.cardMinor > 0; });
+    var cardMinor = paying.reduce(function (n, r) { return n + r.cardMinor; }, 0);
+    var codes = g.filter(function (r) { return r.key === 'staff' || r.key === 'leaflet'; });
+    var free = g.filter(function (r) { return r.firstFree; });
+    var freePaid = free.filter(function (r) { return r.paidAfterFree; });
+    var known = g.filter(function (r) { return r.returning != null; });
+    var ret = known.filter(function (r) { return r.returning; });
+    var unknown = g.filter(function (r) { return r.key === 'unknown'; });
+    $('tiles').replaceChildren(
+      tile('New groups', String(g.length), state.range === 'all' ? 'all time' : 'last ' + (state.range === '13w' ? 13 : 8) + ' weeks'),
+      tile('Paid by card', String(paying.length), money(cardMinor) + ' from them'),
+      tile('Came with a code', String(codes.length), pct(codes.length, g.length) + ' of new groups'),
+      tile('Free go, then paid', pct(freePaid.length, free.length), freePaid.length + ' of ' + plural(free.length, 'free go')),
+      tile('Returning', pct(ret.length, known.length), ret.length + ' of ' + known.length + ' uploaded groups'),
+      tile('Source unknown', pct(unknown.length, g.length), plural(unknown.length, 'group'))
+    );
+  }
+
+  function renderLegend() {
+    $('legend').replaceChildren.apply($('legend'), SOURCES.map(function (x) {
+      return h('span', null, h('i', { class: 'sw', style: 'background:var(--s-' + x[0] + ')' }), x[1]);
+    }).concat([h('span', null, h('span', { class: 'num', text: '1' }), 'What we did')]));
+  }
+
+  function weekKeys(g) {
+    var startKey = rangeStartKey();
+    if (!startKey) {
+      var min = g.reduce(function (m, r) { return !m || r.week < m ? r.week : m; }, null);
+      startKey = min || mondayOf(dayKey(new Date()));
+    }
+    var out = [], end = mondayOf(dayKey(new Date()));
+    for (var d = utcDay(startKey); keyOf(d) <= end; d = new Date(d.getTime() + 7 * 864e5)) out.push(keyOf(d));
+    return out;
+  }
+
+  // One small chart per pub, the same scale on each, stacked by source; campaigns as numbered
+  // dashed lines at their start day.
+  function renderWeekly(g) {
+    var box = $('weekly');
+    box.replaceChildren();
+    var weeks = weekKeys(g);
+    var vs = state.venue === 'all' ? venues() : venues().filter(function (v) { return v.locationId === state.venue; });
+    if (!g.length || !vs.length) { box.append(h('div', { class: 'empty', text: 'No new groups in this period.' })); $('markers').replaceChildren(); return; }
+    var counts = {};
+    g.forEach(function (r) {
+      var c = counts[r.locationId] || (counts[r.locationId] = {});
+      var w = c[r.week] || (c[r.week] = { total: 0 });
+      w[r.key] = (w[r.key] || 0) + 1; w.total++;
+    });
+    var maxV = 4;
+    Object.keys(counts).forEach(function (l) { Object.keys(counts[l]).forEach(function (w) { maxV = Math.max(maxV, counts[l][w].total); }); });
+    var endKey = keyOf(new Date(utcDay(weeks[weeks.length - 1]).getTime() + 6 * 864e5));
+    var allCamps = campaignsIn(weeks[0], endKey, state.venue);
+    var numbering = {};
+    allCamps.forEach(function (c, i) { numbering[c.id] = i + 1; });
+
+    // Every panel in the grid first, so each chart is measured at its own width.
+    var charts = vs.map(function (v) {
+      var chart = h('div', { class: 'chart' });
+      box.append(h('div', null, h('h3', { text: v.name }), chart));
+      return chart;
+    });
+    vs.forEach(function (v, i) {
+      drawWeeks(charts[i], weeks, counts[v.locationId] || {}, maxV, campaignsIn(weeks[0], endKey, v.locationId), numbering);
+    });
+    $('markers').replaceChildren.apply($('markers'), allCamps.map(function (c) {
+      return h('li', null, h('span', { class: 'num', text: String(numbering[c.id]) }),
+        h('span', null, h('b', { text: c.name }), ' · ' + shortDay(c.startsOn) + (c.endsOn ? '–' + shortDay(c.endsOn) : '')
+          + ((c.locationIds || []).length ? ' · ' + c.locationIds.map(venueName).join(', ') : '')));
+    }));
+  }
+
+  function drawWeeks(box, weeks, counts, maxV, camps, numbering) {
+    // Markers first: where each sits, and how many rows they need where they crowd together.
+    var first = utcDay(weeks[0]).getTime();
+    var W = Math.max(300, box.clientWidth || 520), padL = 28;
+    var bandW = (W - padL) / weeks.length;
+    var placed = [];
+    camps.slice().sort(function (a, b) { return a.startsOn < b.startsOn ? -1 : 1; }).forEach(function (c) {
+      var days = Math.max(0, (utcDay(c.startsOn).getTime() - first) / 864e5);
+      var x = padL + Math.min(W - padL - 1, (days + 0.5) / 7 * bandW);
+      var row = 0;
+      while (placed.some(function (p) { return p.row === row && Math.abs(p.x - x) < 18; })) row++;
+      placed.push({ x: x, row: row, c: c });
+    });
+    var markerRows = placed.reduce(function (m, p) { return Math.max(m, p.row + 1); }, 0);
+    var H = 230 + markerRows * 18, padB = 24, padT = 14 + markerRows * 18;
+    var plotW = W - padL, plotH = H - padB - padT;
+    // About six gridlines whatever the size of the weeks.
+    var step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].filter(function (st) { return maxV / st <= 6; })[0] || 1000;
+    var top = Math.ceil(maxV / step) * step;
+    var y = function (val) { return padT + plotH - (val / top) * plotH; };
+    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': 'New groups per week by source' });
+    for (var val = 0; val <= top; val += step) {
+      svg.append(s('line', { x1: padL, x2: W, y1: y(val), y2: y(val), stroke: 'var(--grid)', 'stroke-width': 1 }));
+      var tl = s('text', { x: padL - 8, y: y(val) + 4, 'text-anchor': 'end' }); tl.textContent = String(val); svg.append(tl);
+    }
+    var band = bandW, bw = Math.max(4, Math.min(28, band * 0.6));
+    var labelEvery = Math.ceil(weeks.length / Math.max(1, Math.floor(plotW / 48)));
+    weeks.forEach(function (wk, i) {
+      var c = counts[wk] || { total: 0 };
+      var cx = padL + band * i + band / 2, x0 = cx - bw / 2, acc = 0;
+      var segs = SOURCES.filter(function (src) { return c[src[0]] > 0; });
+      segs.forEach(function (src, si) {
+        var v0 = acc, v1 = acc + c[src[0]]; acc = v1;
+        var yTop = y(v1), yBot = y(v0);
+        if (si > 0) yBot -= 2;
+        var hgt = Math.max(1, yBot - yTop), isTop = si === segs.length - 1, r = isTop ? Math.min(4, bw / 2, hgt) : 0;
+        var d = 'M' + x0 + ',' + yBot + 'V' + (yTop + r) + (r ? 'Q' + x0 + ',' + yTop + ' ' + (x0 + r) + ',' + yTop + 'H' + (x0 + bw - r) + 'Q' + (x0 + bw) + ',' + yTop + ' ' + (x0 + bw) + ',' + (yTop + r) : 'H' + (x0 + bw)) + 'V' + yBot + 'Z';
+        svg.append(s('path', { d: d, fill: 'var(--s-' + src[0] + ')' }));
+      });
+      if (c.total) { var tv = s('text', { x: cx, y: y(c.total) - 5, 'text-anchor': 'middle' }); tv.textContent = String(c.total); svg.append(tv); }
+      if (i % labelEvery === 0) { var xl = s('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }); xl.textContent = shortDay(wk); svg.append(xl); }
+      var hit = s('rect', { x: padL + band * i, y: padT, width: band, height: plotH, fill: 'transparent' });
+      hit.addEventListener('mousemove', function (e) {
+        var lines = SOURCES.filter(function (src) { return c[src[0]]; }).map(function (src) { return { color: 'var(--s-' + src[0] + ')', label: src[1], value: c[src[0]] }; });
+        lines.push({ label: 'New groups', value: c.total });
+        tipShow(e, 'Week of ' + shortDay(wk), lines);
+      });
+      hit.addEventListener('mouseleave', tipHide);
+      svg.append(hit);
+    });
+    // Markers: a dashed line at the start day inside its week (one that began before the first
+    // week sits at the left edge), its number in a circle above the bars.
+    placed.forEach(function (p) {
+      var c = p.c, cy = 8 + p.row * 18;
+      svg.append(s('line', { x1: p.x, x2: p.x, y1: cy + 8, y2: padT + plotH, stroke: 'var(--dimmer)', 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+      svg.append(s('circle', { cx: p.x, cy: cy, r: 8, fill: 'var(--ink-3)', stroke: 'var(--dimmer)', 'stroke-width': 1 }));
+      var t = s('text', { x: p.x, y: cy + 3.5, 'text-anchor': 'middle', class: 'mk' }); t.textContent = String(numbering[c.id]); svg.append(t);
+      var hit = s('circle', { cx: p.x, cy: cy, r: 11, fill: 'transparent' });
+      hit.addEventListener('mousemove', function (e) {
+        tipShow(e, numbering[c.id] + '. ' + c.name, [{ label: CHANNEL_NAME[c.channel] || c.channel, value: shortDay(c.startsOn) + (c.endsOn ? '–' + shortDay(c.endsOn) : '') }]
+          .concat(c.costMinor ? [{ label: 'Cost', value: money(c.costMinor) }] : []));
+      });
+      hit.addEventListener('mouseleave', tipHide);
+      svg.append(hit);
+    });
+    box.append(svg);
+  }
+
+  function periodKeys() {
+    var startKey = rangeStartKey();
+    return { start: startKey, end: dayKey(new Date()) };
+  }
+
+  function renderSources(g) {
+    var t = $('source-table');
+    var p = periodKeys();
+    $('source-period').textContent = (p.start ? 'From ' + shortDay(p.start) : 'All time') + (state.venue === 'all' ? ', both pubs' : ', ' + venueName(state.venue));
+    var rows = {};
+    function row(key) { return rows[key] || (rows[key] = { key: key, groups: 0, paying: 0, cardMinor: 0, extended: 0, campaignMinor: 0, rewardMinor: 0, offMinor: 0, campaigns: [] }); }
+    g.forEach(function (r) {
+      var x = row(r.rowKey);
+      x.groups++; if (r.cardMinor > 0) x.paying++; x.cardMinor += r.cardMinor; if (r.extended) x.extended++;
+      x.rewardMinor += r.source.rewardMinor || 0; x.offMinor += r.source.offMinor || 0;
+    });
+    campaignsIn(p.start, p.end, state.venue).forEach(function (c) {
+      if (!c.feeds || !c.costMinor) return;
+      var key = c.feeds.indexOf('heard:') === 0 ? c.feeds : c.feeds;
+      var x = row(key); x.campaignMinor += c.costMinor; x.campaigns.push(c.name);
+    });
+    var order = SOURCES.map(function (x) { return x[0]; });
+    var keys = Object.keys(rows).sort(function (a, b) {
+      var ia = order.indexOf(a.indexOf('heard:') === 0 ? 'said' : a), ib = order.indexOf(b.indexOf('heard:') === 0 ? 'said' : b);
+      return ia - ib || rows[b].groups - rows[a].groups;
+    });
+    var tot = { groups: 0, paying: 0, cardMinor: 0, extended: 0, cost: 0 };
+    var head = h('tr', null, h('th', { text: 'Source' }), h('th', { class: 'n', text: 'Groups' }), h('th', { class: 'n', text: 'Paid' }),
+      h('th', { class: 'n', text: 'Extended' }), h('th', { class: 'n', text: 'Cost' }), h('th', { class: 'n', text: 'Cost per paying group' }));
+    var body = keys.map(function (k) {
+      var x = rows[k], cost = x.campaignMinor + x.rewardMinor + x.offMinor;
+      tot.groups += x.groups; tot.paying += x.paying; tot.cardMinor += x.cardMinor; tot.extended += x.extended; tot.cost += cost;
+      var parts = [];
+      if (x.campaignMinor) parts.push(money(x.campaignMinor) + ' ' + x.campaigns.join(', '));
+      if (x.rewardMinor) parts.push(money(x.rewardMinor) + ' staff rewards');
+      if (x.offMinor) parts.push(money(x.offMinor) + ' discounts');
+      var colorKey = k.indexOf('heard:') === 0 ? 'said' : k;
+      return h('tr', null,
+        h('td', { class: 'name' }, h('span', { style: 'display:inline-flex;align-items:center;gap:8px' }, h('i', { class: 'sw', style: 'background:var(--s-' + colorKey + ')' }), rowName(k))),
+        h('td', { class: 'n', text: String(x.groups) }),
+        h('td', { class: 'n' }, money(x.cardMinor), h('span', { class: 'sub', text: x.paying + ' paying' })),
+        h('td', { class: 'n', text: x.groups ? pct(x.extended, x.groups) : '–' }),
+        h('td', { class: 'n' }, cost ? money(cost) : '–', parts.length ? h('span', { class: 'sub', text: parts.join(' · ') }) : null),
+        h('td', { class: 'n', text: cost && x.paying ? money(Math.round(cost / x.paying)) : (cost ? 'no paying group yet' : '–') }));
+    });
+    var foot = h('tr', { class: 'total' }, h('td', { text: 'All new groups' }), h('td', { class: 'n', text: String(tot.groups) }),
+      h('td', { class: 'n', text: money(tot.cardMinor) }), h('td', { class: 'n', text: pct(tot.extended, tot.groups) }),
+      h('td', { class: 'n', text: tot.cost ? money(tot.cost) : '–' }), h('td', { class: 'n', text: tot.cost && tot.paying ? money(Math.round(tot.cost / tot.paying)) : '–' }));
+    t.replaceChildren(h('thead', null, head), h('tbody', null, body.length ? body : [h('tr', null, h('td', { colspan: 6, class: 'name', text: 'No new groups in this period.' }))], foot));
+  }
+
+  function renderFree(g) {
+    var free = g.filter(function (r) { return r.firstFree; });
+    var paid = free.filter(function (r) { return r.paidAfterFree; });
+    var minor = paid.reduce(function (n, r) { return n + r.cardMinor; }, 0);
+    var box = $('free');
+    if (!free.length) { box.replaceChildren(h('div', { class: 'empty', text: 'No free first goes in this period.' })); return; }
+    box.replaceChildren(
+      h('div', { class: 'tiles', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
+        tile('Free first goes', String(free.length), null),
+        tile('Paid to keep playing', pct(paid.length, free.length), paid.length + ' groups'),
+        tile('Card takings after', money(minor), paid.length ? 'avg ' + money(Math.round(minor / paid.length)) : '')),
+      h('p', { class: 'note', style: 'margin-top:10px', text: 'A free first go is a session that began on free minutes (10 a head for adults\' emails, up to 10 a group). It paid to keep playing when any card payment followed on the same session.' }));
+  }
+
+  function renderHeard(g) {
+    var t = $('heard-table');
+    var c = {}, tot = { board: 0, phone: 0 };
+    g.forEach(function (r) {
+      if (!r.heardFrom) return;
+      var x = c[r.heardFrom] || (c[r.heardFrom] = { board: 0, phone: 0 });
+      var via = r.heardVia === 'phone' ? 'phone' : 'board';
+      x[via]++; tot[via]++;
+    });
+    var answered = tot.board + tot.phone;
+    var rows = HEARD.filter(function (a) { return c[a[0]]; }).map(function (a) {
+      var x = c[a[0]];
+      return h('tr', null, h('td', { class: 'name', text: a[1] }), h('td', { class: 'n', text: String(x.phone) }), h('td', { class: 'n', text: String(x.board) }),
+        h('td', { class: 'n', text: pct(x.board + x.phone, answered) }));
+    });
+    t.replaceChildren(
+      h('thead', null, h('tr', null, h('th', { text: 'Answer' }), h('th', { class: 'n', text: 'Phone' }), h('th', { class: 'n', text: 'Board' }), h('th', { class: 'n', text: 'Share' }))),
+      h('tbody', null, rows.length ? rows : [h('tr', null, h('td', { colspan: 4, class: 'name', text: 'No answers in this period.' }))],
+        h('tr', { class: 'total' }, h('td', { text: answered + ' of ' + plural(g.length, 'new group') + ' answered' }),
+          h('td', { class: 'n', text: String(tot.phone) }), h('td', { class: 'n', text: String(tot.board) }), h('td', { class: 'n', text: pct(answered, g.length) }))));
+  }
+
+  function linkName(path, src) {
+    var m = path.match(/^\/qr\/(.+)$/);
+    var base = m ? 'QR ' + m[1].replace(/-/g, ' ') : (path === '/' ? 'Home page' : path);
+    return base + (src ? ' · src=' + src : '');
+  }
+  function renderLinks() {
+    var t = $('links-table');
+    var hits = (state.growth && state.growth.linkHits) || [];
+    var today = dayKey(new Date());
+    var weekAgo = keyOf(new Date(utcDay(today).getTime() - 6 * 864e5));
+    var byKey = {};
+    hits.forEach(function (x) {
+      var k = x.path + '|' + x.src;
+      var r = byKey[k] || (byKey[k] = { path: x.path, src: x.src, total: 0, week: 0, today: 0, first: x.day });
+      r.total += x.hits; if (x.day >= weekAgo) r.week += x.hits; if (x.day === today) r.today += x.hits;
+      if (x.day < r.first) r.first = x.day;
+    });
+    var rows = Object.keys(byKey).map(function (k) { return byKey[k]; }).sort(function (a, b) { return b.total - a.total; });
+    t.replaceChildren(
+      h('thead', null, h('tr', null, h('th', { text: 'Link' }), h('th', { class: 'n', text: 'Today' }), h('th', { class: 'n', text: 'Last 7 days' }), h('th', { class: 'n', text: 'In the period' }))),
+      h('tbody', null, rows.length ? rows.map(function (r) {
+        return h('tr', null, h('td', { class: 'name' }, linkName(r.path, r.src), h('span', { class: 'sub', text: 'counted since ' + shortDay(r.first) })),
+          h('td', { class: 'n', text: String(r.today) }), h('td', { class: 'n', text: String(r.week) }), h('td', { class: 'n', text: String(r.total) }));
+      }) : [h('tr', null, h('td', { colspan: 4, class: 'name', text: 'Nothing counted yet. Counting starts when the groupdarts.com update goes live.' }))]));
+  }
+
+  // ---- campaigns ---------------------------------------------------------------------------------------
+  function renderCampaigns() {
+    var t = $('camp-table');
+    var list = ((state.growth && state.growth.campaigns) || []).slice().sort(function (a, b) {
+      return (a.startsOn || '9999') < (b.startsOn || '9999') ? 1 : -1;
+    });
+    t.replaceChildren(
+      h('thead', null, h('tr', null, h('th', { text: 'What' }), h('th', { text: 'When' }), h('th', { text: 'Where' }), h('th', { text: 'Counts toward' }), h('th', { class: 'n', text: 'Cost' }), h('th', null))),
+      h('tbody', null, list.length ? list.map(function (c) {
+        return h('tr', null,
+          h('td', { class: 'name' }, c.name, h('span', { class: 'sub', text: (CHANNEL_NAME[c.channel] || c.channel) + (c.note ? ' · ' + c.note : '') })),
+          h('td', { text: c.startsOn ? shortDay(c.startsOn) + (c.endsOn ? '–' + shortDay(c.endsOn) : '') : 'no date yet' }),
+          h('td', { text: (c.locationIds || []).length ? c.locationIds.map(venueName).join(', ') : 'Everywhere' }),
+          h('td', { text: c.feeds ? FEEDS_NAME[c.feeds] || c.feeds : '–' }),
+          h('td', { class: 'n', text: c.costMinor ? money(c.costMinor) : '–' }),
+          h('td', null, h('span', { class: 'row-actions' },
+            h('button', { class: 'link', type: 'button', text: 'Edit', onclick: function () { openForm(c); } }),
+            h('button', { class: 'link', type: 'button', text: 'Remove', onclick: function () { removeCampaign(c); } }))));
+      }) : [h('tr', null, h('td', { colspan: 6, class: 'name', text: 'Nothing yet.' }))]));
+  }
+
+  function fillSelect(sel, items) { sel.replaceChildren.apply(sel, items.map(function (x) { return h('option', { value: x[0], text: x[1] }); })); }
+  function openForm(c) {
+    state.editing = c || null;
+    fillSelect($('cf-channel'), CHANNELS);
+    fillSelect($('cf-feeds'), FEEDS);
+    var box = $('cf-venues');
+    Array.prototype.slice.call(box.querySelectorAll('label')).forEach(function (l) { l.remove(); });
+    var ids = venues().map(function (v) { return v.locationId; });
+    ((c && c.locationIds) || []).forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+    ids.forEach(function (id) {
+      var input = h('input', { type: 'checkbox', value: id });
+      input.checked = !!(c && (c.locationIds || []).indexOf(id) >= 0);
+      box.append(h('label', { class: 'check' }, input, venueName(id)));
+    });
+    $('cf-name').value = c ? c.name : '';
+    $('cf-channel').value = c ? c.channel : 'other';
+    $('cf-feeds').value = c ? (c.feeds || '') : '';
+    $('cf-start').value = c ? (c.startsOn || '') : dayKey(new Date());
+    $('cf-end').value = c ? (c.endsOn || '') : '';
+    $('cf-cost').value = c && c.costMinor ? (c.costMinor / 100).toFixed(2) : '';
+    $('cf-note').value = c ? (c.note || '') : '';
+    $('cf-error').hidden = true;
+    $('camp-form').hidden = false;
+    $('cf-name').focus();
+  }
+  function closeForm() { $('camp-form').hidden = true; state.editing = null; }
+  function formError(t) { $('cf-error').textContent = t; $('cf-error').hidden = false; }
+  function saveForm(e) {
+    e.preventDefault();
+    var name = $('cf-name').value.trim();
+    if (!name) { formError('Give it a name.'); return; }
+    var costText = $('cf-cost').value.trim();
+    var cost = costText ? Math.round(parseFloat(costText) * 100) : 0;
+    if (!(cost >= 0)) { formError('The cost is a number of pounds, like 15 or 64.48.'); return; }
+    var start = $('cf-start').value || null, end = $('cf-end').value || null;
+    if (start && end && end < start) { formError('The end can\'t be before the start.'); return; }
+    var ids = Array.prototype.filter.call($('cf-venues').querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+    $('cf-save').disabled = true;
+    rpc('dashboard_campaign_save', {
+      p_id: state.editing ? state.editing.id : null, p_name: name, p_channel: $('cf-channel').value, p_feeds: $('cf-feeds').value || null,
+      p_location_ids: ids, p_starts_on: start, p_ends_on: end, p_cost_minor: cost, p_note: $('cf-note').value.trim() || null
+    }).then(function (r) {
+      $('cf-save').disabled = false;
+      if (r.error) { formError(r.error.message || 'Could not save.'); return; }
+      if (!r.data || !r.data.ok) { formError((r.data && r.data.error) || 'Could not save.'); return; }
+      var saved = r.data.campaign, list = state.growth.campaigns;
+      var i = list.map(function (c) { return c.id; }).indexOf(saved.id);
+      if (i >= 0) list[i] = saved; else list.push(saved);
+      closeForm(); toast('Saved.'); render();
+    }, function () { $('cf-save').disabled = false; formError('Could not reach the database.'); });
+  }
+  function removeCampaign(c) {
+    if (!window.confirm('Remove "' + c.name + '"?')) return;
+    rpc('dashboard_campaign_delete', { p_id: c.id }).then(function (r) {
+      if (r.error || !r.data || !r.data.ok) { toast('Could not remove it. Reload and try again.'); return; }
+      state.growth.campaigns = state.growth.campaigns.filter(function (x) { return x.id !== c.id; });
+      toast('Removed.'); render();
+    });
+  }
+  var toastTimer = null;
+  function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 4000); }
+
+  function tipShow(e, title, lines) {
+    var tip = $('tip');
+    tip.replaceChildren(h('div', { class: 't', text: title }));
+    lines.forEach(function (l) {
+      tip.append(h('div', { class: 'r' }, h('span', null, l.color ? h('i', { class: 'sw', style: 'background:' + l.color }) : null, l.label), h('b', { text: String(l.value) })));
+    });
+    tip.hidden = false;
+    var w = tip.offsetWidth, ht = tip.offsetHeight, x = e.clientX + 14, yy = e.clientY + 14;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
+    if (yy + ht > window.innerHeight - 8) yy = e.clientY - ht - 14;
+    tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, yy) + 'px';
+  }
+  function tipHide() { $('tip').hidden = true; }
+
+  // ---- wiring --------------------------------------------------------------------------------------------
+  function enter() {
+    $('who-email').textContent = state.email;
+    if (MOCK) { $('dash-link').href = '../?mock'; $('codes-link').href = '../codes/?mock'; }
+    if (CFG.environment && CFG.environment !== 'prod') { $('envtag').textContent = MOCK ? 'mock' : CFG.environment; $('envtag').hidden = false; }
+    show('app');
+    load();
+  }
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () { if (state.range === b.dataset.range) return; state.range = b.dataset.range; savePrefs(); load(); });
+  });
+  $('venue').addEventListener('change', function () { state.venue = this.value; savePrefs(); render(); });
+  $('tests').addEventListener('change', function () { state.tests = this.checked; savePrefs(); fillVenues(); render(); });
+  $('refresh').addEventListener('click', load);
+  $('camp-add').addEventListener('click', function () { openForm(null); });
+  $('camp-form').addEventListener('submit', saveForm);
+  $('cf-cancel').addEventListener('click', closeForm);
+  $('signout').addEventListener('click', signOut);
+  $('denied-out').addEventListener('click', signOut);
+  $('denied-switch').addEventListener('click', function () { signOut().then(signIn); });
+  $('signin-btn').addEventListener('click', signIn);
+  var lastW = 0;
+  window.addEventListener('resize', function () {
+    var w = $('weekly').clientWidth;
+    if (state.rows.length && Math.abs(w - lastW) > 8) { lastW = w; renderWeekly(groups()); }
+  });
+
+  if (MOCK) { state.email = MOCK.email; enter(); }
+  else if (!sb) { show('signin'); signinError('This copy of the page has no database to talk to.'); $('signin-btn').disabled = true; }
+  else sb.auth.onAuthStateChange(function (event, session) { setTimeout(function () { onSession(session); }, 0); });
+})();
+</script>
+</body>
+</html>
