@@ -13,7 +13,7 @@
 <style>
 /* ---------------------------------------------------------------------------
    Staff access (3 Dec 2026): let staff reach a board's desktop -- Camera setup, Calibrate
-   board, Back to darts -- for 30 minutes at a time.
+   board, Back to darts -- for 60 minutes at a time.
 
    Why: on 2 Dec guests at Metropolis swiped three fingers over the game to the desktop's dock,
    tapped the calibration icons and left the board closed for 13 hours. The boards now ignore
@@ -123,7 +123,7 @@ ul.boards li.open { border-color: #2f7a3d; }
       <p>Guests can’t leave the game: a three-finger swipe does nothing. Open a board here to reach its
         <b>Camera setup</b>, <b>Calibrate board</b> and <b>Back to darts</b> icons.</p>
       <ol class="steps">
-        <li>Tap <b>Open for 30 min</b> on the board.</li>
+        <li>Tap <b>Open for 60 min</b> on the board.</li>
         <li>Within a minute, swipe three fingers left on the board’s screen. The dock is on the left.</li>
         <li>When you’re done, tap <b>Back to darts</b> on the board, then <b>Close now</b> here.</li>
       </ol>
@@ -303,10 +303,10 @@ ul.boards li.open { border-color: #2f7a3d; }
         actions.appendChild(btn);
       }
       if (open) {
-        button('+30 min', '', 'extend');
+        button('+60 min', '', 'extend');
         button('Close now', 'danger', 'close');
       } else {
-        button('Open for 30 min', 'go', 'open');
+        button('Open for 60 min', 'go', 'open');
       }
 
       li.appendChild(name);
@@ -324,8 +324,8 @@ ul.boards li.open { border-color: #2f7a3d; }
     rpc('dashboard_set_staff_access', { p_suite_row_id: b.suite_row_id, p_action: action }).then(function (r) {
       if (r.error) throw r.error;
       toast(action === 'close' ? b.board + ': closed. The swipe is blocked again within a minute.'
-          : action === 'extend' ? b.board + ': 30 more minutes (at most 2 hours from now).'
-          : b.board + ': open for 30 minutes. Swipe three fingers left on its screen within a minute.');
+          : action === 'extend' ? b.board + ': 60 more minutes (at most 2 hours from now).'
+          : b.board + ': open for 60 minutes. Swipe three fingers left on its screen within a minute.');
     }).catch(function (e) {
       toast('That didn’t work: ' + ((e && e.message) || 'try again'));
     }).then(function () {
