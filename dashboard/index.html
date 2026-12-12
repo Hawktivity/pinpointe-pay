@@ -244,6 +244,7 @@ select, .small {
 .detail td a, .payer a { color: var(--paper); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--dimmer); overflow-wrap: anywhere; }
 .detail td a:hover, .payer a:hover { text-decoration-color: var(--paper); }
 .payer { font-size: 12px; color: var(--dim); margin-top: 3px; }
+.insider-note { font-size: 12px; color: var(--dim); margin: -6px 0 12px; }
 .tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--ink-3); border: 1px solid var(--line); font-size: 11px; color: var(--dim); white-space: nowrap; }
 .tag.ok { border-color: #2c5a35; color: #b9e2c1; }
 .names { font-size: 12px; color: var(--dim); margin-top: 2px; overflow-wrap: anywhere; }
@@ -318,12 +319,15 @@ select, .small {
         <button type="button" data-range="all">All time</button>
       </div>
       <select id="venue" aria-label="Venue"><option value="all">All venues</option></select>
+      <select id="insiders" aria-label="Leave out insiders' payments"></select>
       <label class="check"><input type="checkbox" id="tests"> Include tests</label>
       <span class="spacer"></span>
       <span class="stamp" id="stamp"></span>
       <button class="small" id="refresh" type="button">Refresh</button>
       <button class="small" id="csv" type="button">Download CSV</button>
     </div>
+
+    <p class="insider-note" id="insider-note" hidden></p>
 
     <div id="banner" class="banner" hidden><span id="banner-text"></span><button class="small" id="banner-retry" type="button">Try again</button></div>
 
@@ -368,6 +372,7 @@ select, .small {
 
 <script src="../config.js"></script>
 <script src="zone.js"></script>
+<script src="insiders.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -486,7 +491,7 @@ select, .small {
 
   // ---- state --------------------------------------------------------------
   var state = { range: '30d', venue: 'all', tests: false, rows: [], from: null, email: '', loadedAt: null, shown: PAGE, open: {},
-                seesPeople: false, payers: {}, events: [], eventBySession: {} };
+                seesPeople: false, payers: {}, events: [], eventBySession: {}, insiderList: null };
   try {
     var saved = JSON.parse(localStorage.getItem('hawktivity-dashboard-prefs') || '{}');
     if (['today', '7d', '30d', 'all'].indexOf(saved.range) >= 0) state.range = saved.range;
@@ -581,9 +586,10 @@ select, .small {
     loading = true;
     $('refresh').disabled = true;
     var from = rangeFrom(state.range);
-    Promise.all([fetchRows(from), fetchEvents(from)]).then(function (both) {
+    Promise.all([fetchRows(from), fetchEvents(from), insiders.load(sb, from, MOCK)]).then(function (both) {
       var r = both[0];
       state.events = both[1];
+      state.insiderList = both[2];
       state.eventBySession = {};
       state.events.forEach(function (ev) {
         (ev.sessions || []).forEach(function (sid) { state.eventBySession[ev.locationId + '/' + sid] = ev; });
@@ -659,10 +665,13 @@ select, .small {
     return x;
   }
 
+  function inView(r) {
+    return (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue);
+  }
+  // Insiders' payments (insiders.js): left out of everything below, CSV included.
+  function leftOut(r) { return insiders.leaveOut(r, state.insiderList, insiders.mode()); }
   function visible() {
-    return state.rows.filter(function (r) {
-      return (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue);
-    });
+    return state.rows.filter(function (r) { return inView(r) && !leftOut(r); });
   }
 
   // Events have no test flag of their own: a £0 evening adds nothing to the money anyway.
@@ -691,6 +700,10 @@ select, .small {
       b.setAttribute('aria-pressed', String(b.dataset.range === state.range));
     });
     $('tests').checked = state.tests;
+    var mode = insiders.mode();
+    $('insiders').value = mode;
+    $('insider-note').textContent = insiders.note(mode, state.rows.filter(function (r) { return inView(r) && leftOut(r); }).length, state.insiderList);
+    $('insider-note').hidden = !mode || !state.loadedAt;
     $('stamp').textContent = state.loadedAt ? 'Updated ' + timeZ(state.loadedAt) : '';
     var rows = visible();
     renderTiles(rows);
@@ -1341,6 +1354,8 @@ select, .small {
     });
   });
   $('venue').addEventListener('change', function () { state.venue = this.value; state.shown = PAGE; savePrefs(); render(); });
+  insiders.fill($('insiders'));
+  $('insiders').addEventListener('change', function () { insiders.setMode(this.value); state.shown = PAGE; render(); });
   $('tests').addEventListener('change', function () { state.tests = this.checked; state.shown = PAGE; savePrefs(); render(); });
   $('refresh').addEventListener('click', load);
   $('banner-retry').addEventListener('click', load);
