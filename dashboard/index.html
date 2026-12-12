@@ -356,7 +356,7 @@ select, .small {
 
     <div class="list-head">
       <h2 id="list-title">Sessions</h2>
-      <span class="muted">Times are UK time. Tap a session for its payments and games.</span>
+      <span class="muted">Times are UK time, each with its GMT offset. Tap a session for its payments and games.</span>
     </div>
     <div class="list" id="list"></div>
     <button class="small more" id="more" type="button" hidden>Show more</button>
@@ -367,6 +367,7 @@ select, .small {
 <div id="tip" class="tip" role="tooltip" hidden></div>
 
 <script src="../config.js"></script>
+<script src="zone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -446,6 +447,8 @@ select, .small {
   var thisYear = new Date().getFullYear();
   function day(d) { return (d.getFullYear() === thisYear ? fmtDay : fmtDayYear).format(d); }
   function time(d) { return fmtTime.format(d); }
+  function zone(d) { return ' ' + gmt(d, TZ); }
+  function timeZ(d) { return time(d) + zone(d); }
   function dayKey(d) { return fmtKey.format(d); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function mins(m) {
@@ -688,7 +691,7 @@ select, .small {
       b.setAttribute('aria-pressed', String(b.dataset.range === state.range));
     });
     $('tests').checked = state.tests;
-    $('stamp').textContent = state.loadedAt ? 'Updated ' + time(state.loadedAt) : '';
+    $('stamp').textContent = state.loadedAt ? 'Updated ' + timeZ(state.loadedAt) : '';
     var rows = visible();
     renderTiles(rows);
     renderPerDay(rows);
@@ -762,7 +765,7 @@ select, .small {
     var box = $('per-chart');
     box.replaceChildren();
     var hourly = state.range === 'today';
-    $('per-title').textContent = hourly ? 'Hours by hour started' : 'Hours per day';
+    $('per-title').textContent = hourly ? 'Hours by hour started' + zone(new Date()) : 'Hours per day';
     if (!rows.length) { box.append(h('div', { class: 'empty', text: 'No sessions in this period.' })); return; }
 
     // Buckets: every day (or hour) in the period, empty ones included.
@@ -771,7 +774,7 @@ select, .small {
     if (hourly) {
       var firstHour = 10, lastHour = 23;
       rows.forEach(function (r) { var hh = +fmtHour.format(r.start); firstHour = Math.min(firstHour, hh); lastHour = Math.max(lastHour, hh); });
-      for (var hh = firstHour; hh <= lastHour; hh++) add(String(hh), String(hh).padStart(2, '0'), String(hh).padStart(2, '0') + ':00–' + String(hh + 1).padStart(2, '0') + ':00');
+      for (var hh = firstHour; hh <= lastHour; hh++) add(String(hh), String(hh).padStart(2, '0'), String(hh).padStart(2, '0') + ':00–' + String(hh + 1).padStart(2, '0') + ':00' + zone(new Date()));
     } else {
       var start = state.from || londonMidnight(rows.reduce(function (m, r) { return r.start < m ? r.start : m; }, rows[0].start));
       var end = new Date();
@@ -1010,7 +1013,7 @@ select, .small {
   // The evening's fee, said once on its session: it is counted in Takings, not here.
   function privateEventLine(ev) {
     var who = ev.client && ev.client !== 'everyone' ? ev.client + ', ' : '';
-    return 'Private event (' + who + time(new Date(ev.startsAt)) + '–' + time(new Date(ev.endsAt)) + ')'
+    return 'Private event (' + who + time(new Date(ev.startsAt)) + '–' + timeZ(new Date(ev.endsAt)) + ')'
       + (ev.priceMinor ? ': ' + money(ev.priceMinor, ev.currency) + ' fee'
          + (ev.collectedBy === 'venue' ? ', collected by the venue' : '') : '');
   }
@@ -1050,7 +1053,7 @@ select, .small {
     var main = h('button', { class: 'row-main', type: 'button', 'aria-expanded': String(open) },
       h('div', { class: 'when' },
         h('b', { text: day(r.start) }),
-        h('span', { class: 'muted', text: time(r.start) + (r.end ? '–' + time(r.end) : '') + (r.lengthMin != null ? ' · ' + mins(r.lengthMin) : '') })),
+        h('span', { class: 'muted', text: time(r.start) + (r.end ? '–' + time(r.end) : '') + zone(r.start) + (r.lengthMin != null ? ' · ' + mins(r.lengthMin) : '') })),
       h('div', { class: 'venue' },
         h('div', { text: r.venue }),
         r.venue !== r.board ? h('div', { class: 'muted', text: r.board }) : null),
@@ -1112,7 +1115,7 @@ select, .small {
         return line;
       });
       return h('tr', null,
-        h('td', { text: time(new Date(a.at)) }),
+        h('td', { text: timeZ(new Date(a.at)) }),
         h('td', null, h('div', { text: actLabel(a) + ' · ' + plural(a.players, 'player') }),
           notes.length ? h('div', { class: 'muted', text: notes.join(' · ') }) : null, paidBy),
         h('td', { class: 'num', text: a.paidVia === 'free' ? '£0 (free minutes)'
@@ -1124,7 +1127,7 @@ select, .small {
     var games = r.games || [];
     var gameRows = games.map(function (g) {
       return h('tr', null,
-        h('td', { text: g.startedAt ? time(new Date(g.startedAt)) : '' }),
+        h('td', { text: g.startedAt ? timeZ(new Date(g.startedAt)) : '' }),
         h('td', null, h('div', { text: gameName(g.typeId) }),
           h('div', { class: 'muted', text: plural(g.players, 'player') + (g.completed ? '' : ' · not finished') + (g.rounds ? ' · ' + plural(g.rounds, 'round') : '') })),
         h('td', { class: 'num', text: g.seconds ? mins(Math.max(1, Math.round(g.seconds / 60))) : '' }));
@@ -1191,10 +1194,10 @@ select, .small {
     var td = h('td', { class: 'clips' });
     if (!ce) return td;
     var sent = new Date(ce.sentAt);
-    td.append(h('span', { text: 'Clips email ' + time(sent) }), ' · ');
+    td.append(h('span', { text: 'Clips email ' + timeZ(sent) }), ' · ');
     if (ce.openedAt) {
       var opened = new Date(ce.openedAt);
-      td.append(h('span', { text: 'opened ' + (dayKey(opened) === dayKey(sent) ? time(opened) : day(opened)) }));
+      td.append(h('span', { text: 'opened ' + (dayKey(opened) === dayKey(sent) ? timeZ(opened) : day(opened)) }));
     } else {
       td.append(h('span', { class: 'muted', text: 'not opened yet' }));
     }

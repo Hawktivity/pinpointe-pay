@@ -238,6 +238,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 
 <script>window.PAY_MOCK_SCRIPT = '../mock.js';</script>
 <script src="../../config.js"></script>
+<script src="../zone.js"></script>
 <script>if (window.DASHBOARD_MOCK) document.write('<script src="mock.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
@@ -478,7 +479,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   function render() {
     document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === state.range)); });
     $('tests').checked = state.tests;
-    $('stamp').textContent = state.loadedAt ? 'Updated ' + fmtTime.format(state.loadedAt) : '';
+    $('stamp').textContent = state.loadedAt ? 'Updated ' + withGmt(fmtTime.format(state.loadedAt), state.loadedAt, TZ) : '';
     var g = groups();
     renderTiles(g);
     renderLegend();

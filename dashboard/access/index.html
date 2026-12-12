@@ -145,6 +145,7 @@ ul.boards li.open { border-color: #2f7a3d; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../../config.js"></script>
+<script src="../zone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -282,7 +283,7 @@ ul.boards li.open { border-color: #2f7a3d; }
         left.dataset.until = b.open_until;
         left.textContent = mmss(new Date(b.open_until).getTime() - serverNow());
         st.appendChild(left);
-        st.appendChild(document.createTextNode('Open until ' + clock(b.open_until, b.time_zone) + ', opened by ' + who(b.opened_by) + '. '));
+        st.appendChild(document.createTextNode('Open until ' + withGmt(clock(b.open_until, b.time_zone), b.open_until, b.time_zone || 'Europe/London') + ', opened by ' + who(b.opened_by) + '. '));
       }
       var line = boardLine(b, open);
       var span = document.createElement('span');

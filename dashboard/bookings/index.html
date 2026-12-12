@@ -302,6 +302,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../../config.js"></script>
+<script src="../zone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -344,6 +345,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   }
   function ymd(date, tz) { var p = parts(date, tz); return p.year + '-' + p.month + '-' + p.day; }
   function hm(date, tz) { var p = parts(date, tz); return p.hour + ':' + p.minute; }
+  // For reading, not for an input's value: the time with its offset, e.g. 19:00 (GMT+0).
+  function hmZ(date, tz) { return hm(date, tz) + ' ' + gmt(date, tz); }
   function dayWords(date, tz) {
     return new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(date).replace(',', '');
   }
@@ -496,7 +499,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   }
   function setQuiz(b, on, button) {
     if (on && !confirm('Turn on the Bible quiz for ' + b.clientName + '? Smart Arrows on the board asks only Bible questions ' +
-                       'from ' + hm(new Date(b.darts === false ? b.startsAt : b.boardFrom), tz()) + ' until ' + hm(new Date(b.endsAt), tz()) +
+                       'from ' + hm(new Date(b.darts === false ? b.startsAt : b.boardFrom), tz()) + ' until ' + hmZ(new Date(b.endsAt), tz()) +
                        ', then the usual questions again by itself.')) return;
     button.disabled = true;
     rpc('venue_booking_set_quiz', { p_id: b.id, p_round: on ? 'bible' : null }).then(function (r) {
@@ -563,11 +566,11 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       var note = document.createElement('small');
       note.textContent = lengthWords(mins) + ' · nothing to collect for darts';
       $('s-price').appendChild(note);
-      $('s-board-when').textContent = 'From ' + hm(t.start, tz()) + ' the board shows';
+      $('s-board-when').textContent = 'From ' + hmZ(t.start, tz()) + ' the board shows';
       $('s-board-name').textContent = 'Normal paid games';
       $('s-board-line').textContent = 'Your party pays at the board, like anyone';
-      $('s-text').textContent = 'Paid games must finish by ' + hm(t.start, tz()) + ', so nobody can start a game that runs into your booking. ' +
-        'In the last half hour before, the board takes no new games; it opens again at ' + hm(t.start, tz()) + '.';
+      $('s-text').textContent = 'Paid games must finish by ' + hmZ(t.start, tz()) + ', so nobody can start a game that runs into your booking. ' +
+        'In the last half hour before, the board takes no new games; it opens again at ' + hmZ(t.start, tz()) + '.';
       $('summary').hidden = false;
       return;
     }
@@ -582,11 +585,11 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     small.textContent = lengthWords(mins) + (shown ? ' · you collect it with the function’s bill' : '') +
       (price != null && !isNaN(price) && price !== usual ? ' · usual ' + money(usual) : '');
     $('s-price').appendChild(small);
-    $('s-board-when').textContent = 'From ' + hm(cut, tz()) + ' the board shows';
+    $('s-board-when').textContent = 'From ' + hmZ(cut, tz()) + ' the board shows';
     $('s-board-name').textContent = name ? 'Welcome, ' + name : 'Welcome';
-    $('s-board-line').textContent = 'Darts are free tonight until ' + hm(t.end, tz());
-    $('s-text').textContent = 'Paid games must finish by ' + hm(cut, tz()) + ', so nobody new can start a game that runs into your booking. ' +
-      'After ' + hm(t.end, tz()) + ' the board goes back to normal.';
+    $('s-board-line').textContent = 'Darts are free tonight until ' + hmZ(t.end, tz());
+    $('s-text').textContent = 'Paid games must finish by ' + hmZ(cut, tz()) + ', so nobody new can start a game that runs into your booking. ' +
+      'After ' + hmZ(t.end, tz()) + ' the board goes back to normal.';
     $('summary').hidden = false;
   }
   function formError(msg) { var e = $('form-error'); e.textContent = msg || ''; e.hidden = !msg; }
@@ -636,7 +639,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     var darts = state.darts;
     var price = darts ? adminPrice() : null;
     if (price != null && isNaN(price)) { formError('The price should be a number of pounds, like 60 or 0.'); return; }
-    if (t.overnight && !confirm('That booking runs past midnight, until ' + hm(t.end, tz()) + ' on ' + dayWords(t.end, tz()) + '. Is that right?')) return;
+    if (t.overnight && !confirm('That booking runs past midnight, until ' + hmZ(t.end, tz()) + ' on ' + dayWords(t.end, tz()) + '. Is that right?')) return;
     $('save').disabled = true;
     var editing = state.editing;
     rpc('venue_booking_save', {
@@ -657,7 +660,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       render();
       loadQuiz().then(render);
       var wasDarts = !!editing && editing.darts !== false;
-      toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Booked. Paid games stop at ' + hm(t.start, tz()) + ', then the board is on normal paid games.')
+      toast(!darts && !wasDarts ? (editing ? 'Booking changed.' : 'Booked. Paid games stop at ' + hmZ(t.start, tz()) + ', then the board is on normal paid games.')
         : editing ? 'Booking changed. The board picks it up within a few minutes.' : 'Booked. The board picks it up within a few minutes.');
     }, function () { $('save').disabled = false; formError('Can’t reach the server. Nothing was saved; try again.'); });
   });
@@ -697,7 +700,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     var top = document.createElement('div'); top.className = 'top';
     var date = document.createElement('span'); date.className = 'date';
     var endDay = dayWords(e, zone) === dayWords(s, zone) ? '' : dayWords(e, zone) + ' ';
-    date.textContent = dayWords(s, zone) + ' · ' + hm(s, zone) + '–' + endDay + hm(e, zone);
+    date.textContent = dayWords(s, zone) + ' · ' + hm(s, zone) + '–' + endDay + hmZ(e, zone);
     var chip = document.createElement('span'); chip.className = 'chip';
     if (b.cancelledAt) { chip.textContent = 'Cancelled'; chip.classList.add('cancel'); }
     else if (now >= e.getTime()) { chip.textContent = 'Done'; }
@@ -707,8 +710,8 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     top.appendChild(date); top.appendChild(chip);
     var name = document.createElement('span'); name.className = 'name'; name.textContent = b.clientName;
     var meta = document.createElement('div'); meta.className = 'meta';
-    var lines = [b.darts === false ? 'No darts · paid games stop at ' + hm(s, zone) + ', then normal paid games'
-      : 'Darts included · ' + money(b.priceMinor) + (b.priceMinor ? ' (venue collects)' : '') + ' · board switches at ' + hm(from, zone)];
+    var lines = [b.darts === false ? 'No darts · paid games stop at ' + hmZ(s, zone) + ', then normal paid games'
+      : 'Darts included · ' + money(b.priceMinor) + (b.priceMinor ? ' (venue collects)' : '') + ' · board switches at ' + hmZ(from, zone)];
     if (b.createdBy) lines.push('Booked by ' + b.createdBy + (b.updatedBy ? ', last changed by ' + b.updatedBy : ''));
     if (b.cancelledBy) lines.push('Cancelled by ' + b.cancelledBy);
     meta.textContent = lines.join('\n');
@@ -719,7 +722,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     var running = !b.cancelledAt && now < e.getTime();
     if (quiz) {
       var q = document.createElement('div'); q.className = 'quiz';
-      q.textContent = running ? 'Bible quiz on · Smart Arrows asks only Bible questions ' + hm(from, zone) + '–' + hm(e, zone)
+      q.textContent = running ? 'Bible quiz on · Smart Arrows asks only Bible questions ' + hm(from, zone) + '–' + hmZ(e, zone)
                               : 'Bible quiz';
       li.appendChild(q);
     }

@@ -310,6 +310,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../../config.js"></script>
+<script src="../zone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -362,6 +363,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   }
   function ymd(date) { var p = parts(date, tz()); return p.year + '-' + p.month + '-' + p.day; }
   function hm(date) { var p = parts(date, tz()); return p.hour + ':' + p.minute; }
+  function hmZ(date) { return hm(date) + ' ' + gmt(date, tz()); }
   function dayWords(date) {
     return new Intl.DateTimeFormat('en-GB', { timeZone: tz(), weekday: 'short', day: 'numeric', month: 'long' }).format(date).replace(',', '');
   }
@@ -610,10 +612,10 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       var chip = live ? h('span', { cls: 'chip live', text: 'On now' })
                       : (ymd(s) === ymd(new Date()) ? h('span', { cls: 'chip soon', text: 'Today' }) : null);
       var meta = b.darts
-        ? 'Darts included · the board switches to the party at ' + hm(new Date(b.boardFrom)) + (b.priceMinor ? ' · ' + money(b.priceMinor) + ' darts' : ' · free darts')
+        ? 'Darts included · the board switches to the party at ' + hmZ(new Date(b.boardFrom)) + (b.priceMinor ? ' · ' + money(b.priceMinor) + ' darts' : ' · free darts')
         : 'Venue booked, no darts · the board stays on normal paid games';
       list.appendChild(h('li', { cls: 'bk' },
-        h('div', { cls: 'top' }, h('span', { cls: 'date', text: shortDay(s) + ', ' + hm(s) + '–' + hm(e) }), chip),
+        h('div', { cls: 'top' }, h('span', { cls: 'date', text: shortDay(s) + ', ' + hm(s) + '–' + hmZ(e) }), chip),
         h('div', { cls: 'name', text: b.clientName }),
         h('div', { cls: 'meta', text: meta })));
     });
@@ -647,7 +649,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       d.list.forEach(function (s) {
         var start = new Date(s.startedAt);
         var end = s.endedAt ? new Date(s.endedAt) : null;
-        var when = hm(start) + (end ? '–' + hm(end) : '');
+        var when = hm(start) + (end ? '–' + hm(end) : '') + ' ' + gmt(start, tz());
         // A session the board uploaded with nobody signed in has no count: say nothing rather than 0.
         var metaBits = s.players ? [plural(s.players, 'player')] : [];
         if (s.minutes) metaBits.push(lengthWords(s.minutes));
