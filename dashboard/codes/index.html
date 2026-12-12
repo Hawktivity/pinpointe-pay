@@ -452,6 +452,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../../config.js"></script>
+<script src="../zone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -1051,7 +1052,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       ? 'Couldn’t reach the database' + (state.lastOk ? '. Showing what was there at ' + time(state.lastOk) : '') + '.'
       : state.lastOk ? 'Up to date at ' + time(state.lastOk) + '.' : 'Loading…');
   }
-  function time(d) { return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); }
+  function time(d) { return withGmt(d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }), d); }
 
   // ---- adding -------------------------------------------------------------------------------
   function formError(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }

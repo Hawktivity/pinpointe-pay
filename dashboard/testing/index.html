@@ -146,6 +146,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--paper); out
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="../../config.js"></script>
+<script src="../zone.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -198,7 +199,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--paper); out
   function when(iso, boardTz) {
     var mine = hm(iso, LOCAL_TZ);
     var board = hm(iso, boardTz);
-    return mine + (board !== mine ? ' (board ' + board + ')' : '');
+    return mine + ' ' + gmt(iso, LOCAL_TZ) + (board !== mine ? ', board ' + board + ' ' + gmt(iso, boardTz) : '');
   }
   function left(ms) {
     var m = Math.max(0, Math.ceil(ms / 60000));
@@ -306,7 +307,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--paper); out
       lines.push((cur.paidEntries || 0) + ' paid challenger' + (cur.paidEntries === 1 ? '' : 's') + ' so far.');
     } else {
       lines.push('Runs ' + when(cur.startsAt, tz) + ' to ' + when(cur.endsAt, tz) + ', ' + dayLabel(cur.startsAt) + '.');
-      if (!live) lines.push('The board says “Reserved from ' + hm(cur.startsAt, tz) + '” as the start gets close, and won’t start a game that can’t finish in time.');
+      if (!live) lines.push('The board says “Reserved from ' + hm(cur.startsAt, tz) + '” ' + gmt(cur.startsAt, tz) + ' as the start gets close, and won’t start a game that can’t finish in time.');
       lines.push('After the end, a new Smart Arrows game asks the usual questions.');
     }
     if (live) {
