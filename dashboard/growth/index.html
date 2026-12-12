@@ -88,6 +88,7 @@ input[type=text], input[type=date], input[type=number] { font-weight: 500; font-
 .grid2 > .panel { margin-top: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .note { font-size: 12px; color: var(--dimmer); line-height: 1.45; }
+.insider-note { color: var(--dim); margin: -6px 0 12px; }
 .legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--dim); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
@@ -189,11 +190,14 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
         <button type="button" data-range="all">All time</button>
       </div>
       <select id="venue" aria-label="Venue"><option value="all">Both pubs</option></select>
+      <select id="insiders" aria-label="Leave out insiders' payments"></select>
       <label class="check"><input type="checkbox" id="tests"> Include tests</label>
       <span class="spacer"></span>
       <span class="stamp" id="stamp"></span>
       <button class="small" id="refresh" type="button">Refresh</button>
     </div>
+
+    <p class="note insider-note" id="insider-note" hidden></p>
 
     <div id="banner" class="banner" hidden></div>
 
@@ -269,6 +273,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 <script>window.PAY_MOCK_SCRIPT = '../mock.js';</script>
 <script src="../../config.js"></script>
 <script src="../zone.js"></script>
+<script src="../insiders.js"></script>
 <script>if (window.DASHBOARD_MOCK) document.write('<script src="mock.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
@@ -353,7 +358,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   }
 
   // ---- state -----------------------------------------------------------------------------------
-  var state = { range: '8w', venue: 'all', tests: false, rows: [], events: [], growth: null, email: '', loadedAt: null, editing: null };
+  var state = { range: '8w', venue: 'all', tests: false, rows: [], events: [], growth: null, email: '', loadedAt: null, editing: null, insiderList: null };
   try {
     var saved = JSON.parse(localStorage.getItem('hawktivity-growth-prefs') || '{}');
     if (['8w', '13w', 'all'].indexOf(saved.range) >= 0) state.range = saved.range;
@@ -421,7 +426,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var rowsP = MOCK ? Promise.resolve({ data: MOCK.rows(from), error: null }) : sb.rpc('dashboard_sessions', { p_from: iso, p_to: null });
     var eventsP = MOCK ? Promise.resolve(MOCK.events ? MOCK.events(from) : [])
       : sb.rpc('dashboard_private_events', { p_from: iso, p_to: null }).then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; });
-    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso })]).then(function (all) {
+    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso }), insiders.load(sb, from, MOCK)]).then(function (all) {
       loading = false; $('refresh').disabled = false;
       var r = all[0], g = all[2];
       var denied = (r.error && r.error.code === '42501') || (g.error && g.error.code === '42501');
@@ -430,6 +435,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       $('banner').hidden = true;
       var evSessions = {};
       (all[1] || []).forEach(function (ev) { (ev.sessions || []).forEach(function (sid) { evSessions[ev.locationId + '/' + sid] = true; }); });
+      state.insiderList = all[3];
       state.rows = (r.data || []).map(function (x) { return derive(x, evSessions); });
       state.growth = g.data || { campaigns: [], linkHits: [], venues: [] };
       state.loadedAt = new Date();
@@ -466,11 +472,14 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     return x;
   }
 
+  // Insiders' payments (insiders.js): a session one of their cards paid for is left out everywhere.
+  function leftOut(r) { return insiders.leaveOut(r.raw, state.insiderList, insiders.mode()); }
+
   function groups() {
     var startKey = rangeStartKey();
     return state.rows.filter(function (r) {
       return r.newGroup && (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue)
-        && (!startKey || r.day >= startKey);
+        && (!startKey || r.day >= startKey) && !leftOut(r);
     });
   }
 
@@ -516,6 +525,13 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     $('tests').checked = state.tests;
     $('stamp').textContent = state.loadedAt ? 'Updated ' + withGmt(fmtTime.format(state.loadedAt), state.loadedAt, TZ) : '';
     var g = groups();
+    var mode = insiders.mode(), startKey = rangeStartKey();
+    $('insiders').value = mode;
+    $('insider-note').textContent = insiders.note(mode, state.rows.filter(function (r) {
+      return r.newGroup && (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue)
+        && (!startKey || r.day >= startKey) && leftOut(r);
+    }).length, state.insiderList);
+    $('insider-note').hidden = !mode || !state.loadedAt;
     renderFunnel(g);
     renderLegend();
     renderWeekly(g);
@@ -553,7 +569,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   function initiativeResult(c) {
     if (!c.feeds || !c.startsOn) return null;
     var groupsIn = state.rows.filter(function (r) {
-      if (!r.newGroup || (!state.tests && r.isTest)) return false;
+      if (!r.newGroup || (!state.tests && r.isTest) || leftOut(r)) return false;
       if (state.venue !== 'all' && r.locationId !== state.venue) return false;
       if ((c.locationIds || []).length && c.locationIds.indexOf(r.locationId) < 0) return false;
       if (r.day < c.startsOn || (c.endsOn && r.day > c.endsOn)) return false;
@@ -1004,6 +1020,8 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     b.addEventListener('click', function () { if (state.range === b.dataset.range) return; state.range = b.dataset.range; savePrefs(); load(); });
   });
   $('venue').addEventListener('change', function () { state.venue = this.value; savePrefs(); render(); });
+  insiders.fill($('insiders'));
+  $('insiders').addEventListener('change', function () { insiders.setMode(this.value); render(); });
   $('tests').addEventListener('change', function () { state.tests = this.checked; savePrefs(); fillVenues(); render(); });
   $('refresh').addEventListener('click', load);
   $('camp-add').addEventListener('click', function () { openForm(null); });
