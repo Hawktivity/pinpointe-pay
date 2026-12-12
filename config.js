@@ -61,6 +61,13 @@
     // after the #, and this is the only place the page sends it.
     storyUrl: project.url ? project.url + '/functions/v1/get-story' : '',
 
+    // Give a game (12 Dec 2026): gift.html lists the pubs that sell gift vouchers, starts the
+    // Stripe Checkout and, back from Stripe, shows the code. The webhook mints the code.
+    giftUrl: project.url ? project.url + '/functions/v1/gift-voucher' : '',
+
+    // offers.html: the unsubscribe page an offers email links to (#u=<the email's own token>).
+    offersUrl: project.url ? project.url + '/functions/v1/offers' : '',
+
     // Where clips.html (the end-of-session "add your email" QR) lists the guests its code offers
     // and saves one guest's email. The venue-signed code is the only access check.
     lateEmailUrl: project.url ? project.url + '/functions/v1/late-email' : '',

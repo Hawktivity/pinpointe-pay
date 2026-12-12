@@ -233,6 +233,12 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     </div>
 
     <section class="panel">
+      <div class="panel-head"><h2>After the night: clips page, gifts, rematches</h2><span class="note" id="clips-period"></span></div>
+      <div id="clips"></div>
+      <p class="note">From the clips email and its page (12 Dec 2026). Taps are counts only: no pixels or trackers, just which button, once per tap. "People" is how many pages tapped it at least once. Emails sent and pages opened only go back 30 days (the links are deleted after that). Gift takings are what buyers paid; the venue sees £0 when a gift is played.</p>
+    </section>
+
+    <section class="panel">
       <div class="panel-head"><h2>Scans and tagged links</h2></div>
       <div class="scroll"><table class="t" id="links-table"></table></div>
       <p class="note">groupdarts.com counts each scan of a printed QR (/qr/…) and each visit that arrives with ?src= (for example the Meta boost's link, ?src=meta), per day. A scan is not a group: compare with the Queue (table QR) row above.</p>
@@ -421,7 +427,9 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var rowsP = MOCK ? Promise.resolve({ data: MOCK.rows(from), error: null }) : sb.rpc('dashboard_sessions', { p_from: iso, p_to: null });
     var eventsP = MOCK ? Promise.resolve(MOCK.events ? MOCK.events(from) : [])
       : sb.rpc('dashboard_private_events', { p_from: iso, p_to: null }).then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; });
-    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso })]).then(function (all) {
+    // The clips page's counts: their own call, so a project without them yet still loads the rest.
+    var clipsP = rpc('dashboard_clips_page', { p_from: iso }).then(function (r) { return r.error ? null : r.data; }, function () { return null; });
+    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso }), clipsP]).then(function (all) {
       loading = false; $('refresh').disabled = false;
       var r = all[0], g = all[2];
       var denied = (r.error && r.error.code === '42501') || (g.error && g.error.code === '42501');
@@ -432,6 +440,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       (all[1] || []).forEach(function (ev) { (ev.sessions || []).forEach(function (sid) { evSessions[ev.locationId + '/' + sid] = true; }); });
       state.rows = (r.data || []).map(function (x) { return derive(x, evSessions); });
       state.growth = g.data || { campaigns: [], linkHits: [], venues: [] };
+      state.clips = all[3] && all[3].ok ? all[3].rows || [] : null;
       state.loadedAt = new Date();
       fillVenues();
       render();
@@ -522,6 +531,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     renderSources(g);
     renderFree(g);
     renderHeard(g);
+    renderClips();
     renderLinks();
     renderCampaigns();
   }
@@ -870,6 +880,80 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var base = m ? 'QR ' + m[1].replace(/-/g, ' ') : (path === '/' ? 'Home page' : path);
     return base + (src ? ' · src=' + src : '');
   }
+  // ---- after the night: the clips page, gifts and rematch codes (12 Dec) -------------------------
+  var CLIP_METRICS = [
+    ['emails', 'Clips emails sent', 'emails'],
+    ['opened', 'Clips pages opened', 'pages'],
+    ['tap_share', 'Shared a clip or the photo', 'taps'],
+    ['tap_download', 'Downloaded a clip or the photo', 'taps'],
+    ['tap_whatsapp', 'Sent the rematch code on WhatsApp', 'taps'],
+    ['tap_rematch', 'Copied the rematch code', 'taps'],
+    ['tap_review', 'Tapped Leave a review', 'taps'],
+    ['tap_gift', 'Tapped Give a game', 'taps'],
+    ['offers_joined', 'Asked for offers on the page', 'people'],
+    ['offers_morning_after', 'Offers emails sent, morning after', 'emails'],
+    ['rematch_made', 'Rematch codes shown', 'codes'],
+    ['rematch_used', 'Rematch codes used', 'money'],
+    ['gift_sold', 'Gift vouchers sold', 'money'],
+    ['gift_redeemed', 'Gift vouchers played', 'money'],
+    ['gift_refunded', 'Gift vouchers refunded', 'money']
+  ];
+  var GIFT_SOURCE = { clips: 'from the clips page', site: 'from groupdarts.com', email: 'from the offers email', pay: 'from the gift page' };
+
+  function renderClips() {
+    var box = $('clips');
+    var p = { start: rangeStartKey() };
+    $('clips-period').textContent = (p.start ? 'From ' + shortDay(p.start) : 'All time') + (state.venue === 'all' ? ', both pubs' : ', ' + venueName(state.venue));
+    if (state.clips == null) { box.replaceChildren(h('div', { class: 'empty', text: 'Not on this database yet.' })); return; }
+    var thisMon = mondayOf(dayKey(new Date()));
+    var lastMon = keyOf(new Date(utcDay(thisMon).getTime() - 7 * 864e5));
+    var sum = {};
+    var giftFrom = {};
+    state.clips.forEach(function (r) {
+      if (!state.tests && r.isTest) return;
+      if (state.venue !== 'all' && r.locationId !== state.venue) return;
+      if (p.start && r.week < p.start) return;
+      var key = /^gift_sold_/.test(r.metric) ? 'gift_sold' : r.metric;
+      if (key === 'gift_sold') {
+        var src = r.metric.slice('gift_sold_'.length);
+        giftFrom[src] = (giftFrom[src] || 0) + r.n;
+      }
+      var x = sum[key] || (sum[key] = { n: 0, minor: 0, thisWeek: 0, lastWeek: 0 });
+      x.n += r.n; x.minor += r.minor || 0;
+      if (r.week === thisMon) x.thisWeek += r.n;
+      if (r.week === lastMon) x.lastWeek += r.n;
+    });
+    var zero = { n: 0, minor: 0, thisWeek: 0, lastWeek: 0 };
+    var sold = sum.gift_sold || zero, used = sum.rematch_used || zero;
+    var shares = ['tap_share', 'tap_download', 'tap_whatsapp'].reduce(function (n, k) { return n + (sum[k] ? sum[k].minor : 0); }, 0);
+    var sharers = ['tap_share', 'tap_download', 'tap_whatsapp'].reduce(function (n, k) { return n + (sum[k] ? sum[k].n : 0); }, 0);
+    var from = Object.keys(giftFrom).sort(function (a, b) { return giftFrom[b] - giftFrom[a]; })
+      .map(function (k) { return giftFrom[k] + ' ' + (GIFT_SOURCE[k] || 'from ' + k); }).join(', ');
+    function detail(k, x) {
+      var kind = CLIP_METRICS.filter(function (m) { return m[0] === k; })[0][2];
+      if (kind === 'taps') return plural(x.minor, 'tap') + ' by ' + plural(x.n, 'page');
+      if (k === 'gift_sold') return money(x.minor) + ' taken' + (from ? ': ' + from : '');
+      if (k === 'gift_redeemed') return money(x.minor) + ' of gifts played';
+      if (k === 'gift_refunded') return money(x.minor) + ' given back';
+      if (k === 'rematch_used') return money(x.minor) + ' off';
+      return '';
+    }
+    box.replaceChildren(
+      h('div', { class: 'tiles', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' },
+        tile('Gift vouchers sold', String(sold.n), money(sold.minor) + (from ? ' · ' + from : '')),
+        tile('Rematch codes used', String(used.n), (sum.rematch_made ? pct(used.n, sum.rematch_made.n) + ' of ' + sum.rematch_made.n + ' shown' : 'none shown yet')),
+        tile('Shares, downloads, WhatsApps', String(shares), plural(sharers, 'page') + ' tapped one')),
+      h('div', { class: 'scroll', style: 'margin-top:12px' }, h('table', { class: 't' },
+        h('thead', null, h('tr', null, h('th', { text: 'What' }), h('th', { class: 'n', text: 'This week' }), h('th', { class: 'n', text: 'Last week' }),
+          h('th', { class: 'n', text: 'In the period' }), h('th', { text: '' }))),
+        h('tbody', null, CLIP_METRICS.map(function (m) {
+          var x = sum[m[0]] || zero;
+          return h('tr', null, h('td', { class: 'name', text: m[1] }), h('td', { class: 'n', text: String(x.thisWeek) }),
+            h('td', { class: 'n', text: String(x.lastWeek) }), h('td', { class: 'n', text: String(x.n) }),
+            h('td', { class: 'name' }, h('span', { class: 'sub', text: x.n ? detail(m[0], x) : '' })));
+        })))));
+  }
+
   function renderLinks() {
     var t = $('links-table');
     var hits = (state.growth && state.growth.linkHits) || [];

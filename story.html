@@ -191,6 +191,21 @@ button { font: inherit; color: inherit; }
 .review { margin-top: 2.6rem; text-align: center; background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem 1rem; }
 .review .display { font-size: 1.5rem; margin-bottom: .3rem; }
 
+.deal { margin-top: 2.6rem; background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; padding: 1.2rem 1.1rem; }
+.deal .display { font-size: 1.5rem; line-height: 1.1; margin-bottom: .35rem; }
+.deal p { font-size: .92rem; }
+.deal .actions { flex-wrap: wrap; }
+.deal.rematch { background: linear-gradient(135deg, #2a1a19 0%, var(--ink-2) 70%); border-color: #5a2f2c; }
+.code { display: inline-block; font-family: var(--display); font-size: 2.2rem; letter-spacing: .14em; line-height: 1; margin: .2rem 0 .5rem;
+  padding: .45rem .8rem .4rem; border: 2px dashed var(--brick-lit); border-radius: 12px; user-select: all; -webkit-user-select: all; }
+.prices { display: flex; gap: .5rem; margin: .5rem 0 .2rem; }
+.prices a { flex: 1; text-align: center; text-decoration: none; background: var(--ink-3); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .4rem; }
+.prices b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.5rem; line-height: 1.1; }
+.prices span { font-size: .8rem; color: var(--dim); }
+.offers-form label { display: flex; gap: .6rem; align-items: flex-start; font-size: .9rem; margin: .3rem 0 .8rem; cursor: pointer; }
+.offers-form input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; accent-color: var(--brick-lit); flex: none; }
+.small { font-size: .78rem; color: var(--dimmer); margin: .7rem 0 0; }
+
 footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align: center; }
 
 /* States */
@@ -340,10 +355,41 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
       <ol id="leaderboard" class="board-list"></ol>
     </section>
 
+    <!-- Clips email plan (12 Dec 2026): a rematch code for this group, Give a game, and offers
+         asked for here, never in an email. Only on a guest's own adult page: get-story sends no
+         extras for an under-18, and the group leader's route and the staff view show none. -->
+    <div id="rematch" class="deal rematch hidden">
+      <div class="display">Rematch?</div>
+      <p id="rematch-text"></p>
+      <div id="rematch-code" class="code"></div>
+      <div class="actions">
+        <button type="button" id="rematch-copy" class="btn">Copy code</button>
+        <a id="rematch-wa" class="btn primary" target="_blank" rel="noopener noreferrer">Send to the group on WhatsApp</a>
+      </div>
+      <p class="small" id="rematch-small"></p>
+    </div>
+
+    <div id="gift" class="deal hidden">
+      <div class="display">Give a game</div>
+      <p id="gift-text"></p>
+      <div id="gift-prices" class="prices"></div>
+      <p class="small">A code by email, with a card to print. For any group, any day the pub is open.</p>
+    </div>
+
     <div id="review" class="review hidden">
       <div class="display" id="review-h">Good night?</div>
       <p class="muted" id="review-text"></p>
       <a id="review-link" class="btn primary" target="_blank" rel="noopener noreferrer">Leave a review</a>
+    </div>
+
+    <div id="offers" class="deal hidden">
+      <div id="offers-ask" class="offers-form">
+        <div class="display">Want our offers?</div>
+        <p>Deals on darts at your pub and first word on new games, now and then. Every email has a link to stop them.</p>
+        <label><input type="checkbox" id="offers-yes"> <span>Yes, email me offers from GroupDarts</span></label>
+        <button type="button" id="offers-send" class="btn primary" disabled>Send me offers</button>
+      </div>
+      <p id="offers-on" class="muted hidden" style="margin:0">You get our offers. Each email has a link to stop them.</p>
     </div>
 
     <div id="remove-sec" class="removebox hidden">
@@ -510,7 +556,7 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
         toast('Saved. Share it from your downloads.');
       }
     } catch (e) {
-      if (!e || e.name !== 'AbortError') toast('That didn’t work. Try Save instead.');
+      if (!e || e.name !== 'AbortError') toast('That didn’t work. Try Download instead.');
     } finally {
       button.disabled = false;
     }
@@ -534,10 +580,10 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
 
   function mediaButtons(url, makeFile, text) {
     var row = el('div', { class: 'actions' });
-    var saveBtn = el('button', { class: 'btn', type: 'button', text: 'Save' });
+    var saveBtn = el('button', { class: 'btn', type: 'button', text: 'Download' });
     var shareBtn = el('button', { class: 'btn primary', type: 'button', text: 'Share' });
-    saveBtn.addEventListener('click', function () { save(makeFile, url, saveBtn); });
-    shareBtn.addEventListener('click', function () { share(makeFile, text, shareBtn); });
+    saveBtn.addEventListener('click', function () { tap('download'); save(makeFile, url, saveBtn); });
+    shareBtn.addEventListener('click', function () { tap('share'); share(makeFile, text, shareBtn); });
     row.appendChild(saveBtn);
     row.appendChild(shareBtn);
     return row;
@@ -840,10 +886,121 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
       $('review-link').href = story.reviewUrl;
     }
 
+    renderExtras();
+
     $('expiry').textContent = story.expiresAt
       ? 'This page, its clips and the photo are deleted on ' + shortDate(story.expiresAt) + '.'
       : '';
   }
+
+  // ---- the clips email plan (12 Dec 2026): rematch, Give a game, offers -----------------------
+
+  function money(minor, currency) {
+    var symbol = { GBP: '£', EUR: '€', USD: '$', ZAR: 'R' }[String(currency || 'GBP').toUpperCase()] || '';
+    return symbol + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
+  }
+
+  /** The guest's own page, opened from their emailed link (not the staff or group routes). */
+  function ownPage() {
+    return !staffClaim && !groupToken && !playerToken &&
+      (/^[A-Za-z0-9_-]{43}$/.test(token) || !!(isLocal && window.STORY_DEMO));
+  }
+
+  /**
+   * Count a tap: share, download, whatsapp, review, gift, rematch. A count per page and kind,
+   * nothing else: no pixels, no third parties, nothing about the phone. Fire and forget.
+   */
+  function tap(kind) {
+    if (!ownPage()) return;
+    if (isLocal && window.STORY_DEMO) { (window.__storyTaps = window.__storyTaps || []).push(kind); return; }
+    try {
+      fetch(cfg.storyUrl, {
+        method: 'POST', keepalive: true,
+        headers: { 'content-type': 'application/json', apikey: cfg.anonKey, authorization: 'Bearer ' + cfg.anonKey },
+        body: JSON.stringify({ token: token, action: 'tap', kind: kind })
+      }).catch(function () {});
+    } catch (e) { /* counting never gets in the way */ }
+  }
+
+  function renderExtras() {
+    var x = ownPage() && story.you === view ? story.extras : null;
+    var rm = x && x.rematch && !x.rematch.expired && !x.rematch.used ? x.rematch : null;
+    $('rematch').classList.toggle('hidden', !rm);
+    if (rm) {
+      var until = shortDate(rm.expiresAt);
+      var where = rm.venue || story.venue;
+      $('rematch-text').textContent = 'Same group, ' + rm.percent + '% off your next game at ' + where +
+        '. Type this in GOT A CODE? on the board before ' + until + '.';
+      $('rematch-code').textContent = rm.code;
+      $('rematch-small').textContent = 'One use, by any of you, at ' + where + ' only.';
+      var msg = 'Rematch? ' + rm.percent + '% off our next darts at ' + where + ' with code ' + rm.code +
+        ' (type it in GOT A CODE? on the board before ' + until + '). groupdarts.com';
+      $('rematch-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+    }
+
+    var g = x && x.gift && x.gift.lengths && x.gift.lengths.length ? x.gift : null;
+    $('gift').classList.toggle('hidden', !g);
+    if (g) {
+      $('gift-text').textContent = 'Know someone who’d love this? Give them a game at ' + g.venue + '.';
+      var prices = $('gift-prices');
+      clear(prices);
+      g.lengths.forEach(function (l) {
+        var a = el('a', { href: giftLink(g.locationId, l.minutes) }, [
+          el('b', { text: money(l.priceMinor, g.currency) }),
+          el('span', { text: l.minutes + ' minutes' })
+        ]);
+        a.addEventListener('click', function () { tap('gift'); });
+        prices.appendChild(a);
+      });
+    }
+
+    var offers = x ? x.offers : null;
+    $('offers').classList.toggle('hidden', offers !== 'off' && offers !== 'on');
+    $('offers-ask').classList.toggle('hidden', offers !== 'off');
+    $('offers-on').classList.toggle('hidden', offers !== 'on');
+  }
+
+  function giftLink(loc, minutes) {
+    var base = 'gift.html';
+    // The page link rides in the fragment: it tells the gift page which night the gift came
+    // from (counted as "from the clips page") and never reaches a server log.
+    var ref = /^[A-Za-z0-9_-]{43}$/.test(token) ? '#ref=' + token : '';
+    return base + '?pub=' + encodeURIComponent(loc) + '&m=' + minutes + '&src=clips' + ref;
+  }
+
+  $('rematch-copy').addEventListener('click', async function () {
+    tap('rematch');
+    var code = $('rematch-code').textContent;
+    try { await navigator.clipboard.writeText(code); toast('Copied ' + code); }
+    catch (e) { toast('Press and hold the code to copy it'); }
+  });
+  $('rematch-wa').addEventListener('click', function () { tap('whatsapp'); });
+  $('review-link').addEventListener('click', function () { tap('review'); });
+  $('offers-yes').addEventListener('change', function (e) { $('offers-send').disabled = !e.target.checked; });
+  $('offers-send').addEventListener('click', async function () {
+    var btn = $('offers-send');
+    if (!$('offers-yes').checked) return;
+    btn.disabled = true;
+    var done = false;
+    if (isLocal && window.STORY_DEMO) {
+      done = true;
+    } else {
+      try {
+        var r = await fetch(cfg.storyUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', apikey: cfg.anonKey, authorization: 'Bearer ' + cfg.anonKey },
+          body: JSON.stringify({ token: token, action: 'offers' })
+        });
+        var b = await r.json().catch(function () { return {}; });
+        done = r.ok && b.ok === true;
+      } catch (e) { done = false; }
+    }
+    btn.disabled = false;
+    if (!done) { toast('That didn’t work. Try again in a minute.'); return; }
+    if (story.extras) story.extras.offers = 'on';
+    renderExtras();
+    toast('Done. Look out for our offers.');
+  });
 
   function renderReel() {
     var chips = $('chips'), reel = $('reel');

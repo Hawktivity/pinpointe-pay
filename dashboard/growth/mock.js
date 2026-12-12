@@ -40,6 +40,25 @@
         return { data: { ok: true, campaigns: JSON.parse(JSON.stringify(campaigns)), linkHits: hits, queue: queue,
           venues: [{ locationId: 'mock-rs', name: 'The Rising Sun' }, { locationId: 'mock-oa', name: 'Oxford Arms' }] }, error: null };
       }
+      if (name === 'dashboard_clips_page') {
+        // Made-up clips-page counts, week by week (Mondays), for the two mock pubs.
+        var rows = [];
+        function mon(w) { var d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 * w); return d.toISOString().slice(0, 10); }
+        [0, 1, 2, 3].forEach(function (w) {
+          ['mock-rs', 'mock-oa'].forEach(function (loc, v) {
+            var k = 4 - w + v;
+            function add(metric, n, minor) { if (n > 0) rows.push({ week: mon(w), locationId: loc, metric: metric, n: n, minor: minor || 0, isTest: false }); }
+            add('emails', 18 * k, 0); add('opened', 12 * k, 0);
+            add('tap_share', 4 * k, 6 * k); add('tap_download', 3 * k, 5 * k); add('tap_whatsapp', 2 * k, 2 * k);
+            add('tap_rematch', k, k); add('tap_review', k, k); add('tap_gift', k + 1, k + 2);
+            add('offers_joined', 2 * k, 0); add('offers_morning_after', w ? 2 * k : 0, 0);
+            add('rematch_made', 5 * k, 0); add('rematch_used', Math.max(0, k - 2), Math.max(0, k - 2) * 400);
+            add('gift_sold_clips', Math.max(0, k - 3), Math.max(0, k - 3) * 2000); add('gift_sold_site', v, v * 1000);
+            add('gift_redeemed', w > 1 ? 1 : 0, 2000);
+          });
+        });
+        return { data: { ok: true, rows: rows, venues: [] }, error: null };
+      }
       if (name === 'dashboard_campaign_save') {
         var c = args.p_id ? campaigns.filter(function (x) { return x.id === args.p_id; })[0] : null;
         if (!c) { n++; c = { id: 'mock-camp-' + n }; campaigns.push(c); }
