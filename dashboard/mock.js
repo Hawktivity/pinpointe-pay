@@ -181,6 +181,21 @@
     rows: function (from) {
       return JSON.parse(JSON.stringify(rows.filter(function (r) { return !from || new Date(r.startedAt) >= from; })));
     },
+    // Insiders' payments: every 9th card payment Brian's, every 11th another Howe's; 3 unchecked.
+    insiders: function (from) {
+      var out = [], k = 0;
+      rows.forEach(function (r) {
+        if (from && new Date(r.startedAt) < from) return;
+        (r.activations || []).forEach(function (a) {
+          (a.stripe || []).forEach(function (p) {
+            k++;
+            if (k % 9 === 0) out.push({ checkoutSession: p.checkoutSession, circle: 'brian', person: 'Brian Howe' });
+            else if (k % 11 === 0) out.push({ checkoutSession: p.checkoutSession, circle: 'howe', person: 'James Howe' });
+          });
+        });
+      });
+      return { payments: out, unchecked: 3 };
+    },
     events: function (from) {
       return JSON.parse(JSON.stringify(events.filter(function (e) { return !from || new Date(e.startsAt) >= from; })));
     }
