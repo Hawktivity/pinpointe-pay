@@ -1899,3 +1899,15 @@ window.STORY_DEMO = {
  ],
  "selfie": null
 };
+
+// The clips email plan's extras (12 Dec 2026), as get-story sends them to an adult's own page.
+// ?offers=on shows a guest who already gets offers; ?extras=none shows a page with none.
+(function () {
+  var q = new URLSearchParams(window.location.search);
+  window.STORY_DEMO.extras = q.get('extras') === 'none' ? null : {
+    rematch: { code: 'RM7TQ3X', percent: 20, expiresAt: '2026-11-28T21:00:00Z', expired: false, used: false, venue: 'The Rising Sun' },
+    gift: { locationId: 'demo-rising-sun', venue: 'The Rising Sun', currency: 'GBP',
+            lengths: [{ minutes: 30, priceMinor: 1000 }, { minutes: 60, priceMinor: 2000 }] },
+    offers: q.get('offers') === 'on' ? 'on' : 'off'
+  };
+})();

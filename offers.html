@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Stop offers emails · GroupDarts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   The unsubscribe link in an offers email (12 Dec 2026; pinpointe-supabase functions/offers).
+   offers.html#u=<that email's own token>. A button, not on load: mail scanners open links, and
+   a page that stopped the emails on opening would stop them for people who never asked. Mail
+   apps' own unsubscribe button uses the one-click POST in the email's headers instead.
+--------------------------------------------------------------------------- */
+:root { --ink-2: #1b1b22; --ink-3: #24242c; --line: #2c2c34; --brick: #a8433f; --brick-lit: #c0504b;
+  --paper: #f0f0f2; --dim: #9b9ba4; --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: linear-gradient(168deg, #17171d 0%, #101015 100%); background-attachment: fixed;
+  color: var(--paper); font-family: var(--body); font-size: 17px; line-height: 1.5; }
+.wrap { max-width: 30rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+.brand { font-family: var(--display); letter-spacing: .12em; font-size: .85rem; color: var(--brick-lit); text-transform: uppercase; margin: 0 0 2rem; }
+h1 { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 2.6rem; line-height: 1; margin: 0 0 .8rem; }
+p { margin: 0 0 .9rem; }
+.muted { color: var(--dim); }
+.hidden { display: none !important; }
+button { border: 0; border-radius: 999px; padding: .85rem 1.4rem; font: 700 1rem var(--body); background: var(--brick); color: var(--paper); cursor: pointer; }
+button:disabled { opacity: .55; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="brand">GroupDarts</p>
+  <main id="ask">
+    <h1>Stop our offers?</h1>
+    <p class="muted">You’ll get no more offers emails from GroupDarts. Clips from your nights still come, as they always have.</p>
+    <button type="button" id="stop">Stop offers emails</button>
+  </main>
+  <main id="done" class="hidden">
+    <h1>Done</h1>
+    <p id="done-text">You won’t get any more offers emails.</p>
+    <p class="muted">Changed your mind? Tick “Send me offers” on the page with your clips from your next night.</p>
+  </main>
+  <main id="bad" class="hidden">
+    <h1>Link not recognised</h1>
+    <p class="muted" id="bad-text">This link doesn’t match an email of ours. Use the whole link from the email, or email darts@hawktivity.com and we’ll take you off by hand.</p>
+  </main>
+</div>
+<script>window.PAY_MOCK_SCRIPT = 'gift-mock.js';</script>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var cfg = window.PAY_CONFIG || {};
+  var host = window.location.hostname;
+  var isLocal = host === 'localhost' || host === '127.0.0.1' || host === '' || host === '[::1]';
+  var token = (/(?:^|&)u=([A-Za-z0-9_-]{43})(?:&|$)/.exec(window.location.hash.replace(/^#/, '')) || [])[1] || '';
+  function $(id) { return document.getElementById(id); }
+  function show(id) { ['ask', 'done', 'bad'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+  if (!token) { show('bad'); return; }
+
+  $('stop').addEventListener('click', async function () {
+    var btn = $('stop');
+    btn.disabled = true;
+    var b = {};
+    var status = 0;
+    try {
+      if (isLocal && window.GIFT_MOCK) {
+        b = { ok: true, emailHint: 'j***@example.com' }; status = 200;
+      } else {
+        var r = await fetch(cfg.offersUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', apikey: cfg.anonKey, authorization: 'Bearer ' + cfg.anonKey },
+          body: JSON.stringify({ token: token })
+        });
+        status = r.status;
+        b = await r.json().catch(function () { return {}; });
+      }
+    } catch (e) { b = {}; }
+    btn.disabled = false;
+    if (b.ok) {
+      $('done-text').textContent = 'You won’t get any more offers emails' + (b.emailHint ? ' at ' + b.emailHint : '') + '.';
+      show('done');
+    } else if (status === 404) {
+      show('bad');
+    } else {
+      btn.textContent = 'That didn’t work. Try again';
+    }
+  });
+})();
+</script>
+</body>
+</html>
