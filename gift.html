@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>Give a game of darts · GroupDarts</title>
+<meta name="description" content="Give someone a game of darts at their local: a code by email, with a card to print.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   Give a game (12 Dec 2026; pinpointe-supabase gift-voucher and migration 20261212140000).
+   Pick a pub and 30 or 60 minutes, pay on Stripe's own page, and come back to the code and a
+   card to print. Stripe's webhook mints the code and emails it; this page only shows it.
+
+   gift.html?pub=<location>&m=30|60&src=clips|site|email   the choice, picked for you
+   gift.html#ref=<story link token>                        bought from a clips page
+   gift.html?s=<Checkout Session id>                       back from Stripe: the card
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a; --ink-2: #1b1b22; --ink-3: #24242c; --line: #2c2c34;
+  --brick: #a8433f; --brick-lit: #c0504b; --gold: #d9a441;
+  --paper: #f0f0f2; --dim: #9b9ba4; --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: linear-gradient(168deg, #17171d 0%, #101015 100%); background-attachment: fixed;
+  color: var(--paper); font-family: var(--body); font-size: 17px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 32rem; margin: 0 auto; padding: 1.25rem 1rem calc(3rem + env(safe-area-inset-bottom)); }
+.brand { font-family: var(--display); letter-spacing: .12em; font-size: .85rem; color: var(--brick-lit); text-transform: uppercase; margin: 0 0 1rem; }
+h1, .display { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; }
+h1 { font-size: clamp(2.6rem, 13vw, 3.8rem); line-height: .95; margin: 0 0 .7rem; }
+p { margin: 0 0 .8rem; }
+.muted { color: var(--dim); }
+.hidden { display: none !important; }
+label.field { display: block; font-weight: 600; font-size: .85rem; margin: 1.1rem 0 .35rem; }
+select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239b9ba4' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; }
+select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(--paper); background-color: var(--ink-3);
+  border: 1px solid var(--line); border-radius: 12px; padding: .75rem .85rem; appearance: none; -webkit-appearance: none; }
+.lengths { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.lengths button { background: var(--ink-2); border: 2px solid var(--line); border-radius: 14px; padding: .8rem .5rem; cursor: pointer; text-align: center; color: var(--paper); font: inherit; }
+.lengths button b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.9rem; line-height: 1.05; }
+.lengths button span { font-size: .85rem; color: var(--dim); }
+.lengths button[aria-pressed=true] { border-color: var(--brick-lit); background: #2a1a19; }
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.pay { margin-top: 1.4rem; width: 100%; border: 0; border-radius: 999px; padding: .95rem 1rem; font: 700 1.05rem var(--body);
+  background: var(--brick); color: var(--paper); cursor: pointer; }
+.pay:disabled { opacity: .55; cursor: default; }
+.small { font-size: .8rem; color: var(--dimmer); margin-top: .9rem; }
+.error { background: #221615; border: 1px solid #5a2f2c; color: #f0a39e; border-radius: 12px; padding: .7rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.spinner { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--brick-lit); margin: 3rem auto 1rem; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.center { text-align: center; }
+
+/* The card: dark on screen, black on white when printed. */
+.card { margin: 1.2rem 0; border-radius: 18px; padding: 1.6rem 1.3rem 1.4rem; text-align: center;
+  background: linear-gradient(150deg, var(--brick) 0%, #5e2422 100%); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.card .eyebrow { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; opacity: .9; }
+.card .what { font-family: var(--display); text-transform: uppercase; font-size: 2.6rem; line-height: 1; margin: .35rem 0 .2rem; }
+.card .for { font-size: 1.15rem; font-weight: 600; margin: .2rem 0 .9rem; }
+.card .code { display: inline-block; font-family: var(--display); font-size: 2rem; letter-spacing: .12em; background: var(--ink);
+  border-radius: 12px; padding: .5rem .9rem .45rem; margin: .2rem 0 .8rem; user-select: all; -webkit-user-select: all; }
+.card .how { font-size: .85rem; margin: 0 0 .5rem; }
+.card .from { font-style: italic; margin: .6rem 0 0; }
+.card .site { font-family: var(--display); letter-spacing: .14em; font-size: .8rem; margin-top: 1rem; opacity: .85; }
+.actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
+.btn { border: 1px solid var(--line); background: var(--ink-3); color: var(--paper); border-radius: 999px; padding: .6rem 1.1rem;
+  font: 600 .9rem var(--body); cursor: pointer; text-decoration: none; }
+.btn.primary { background: var(--brick); border-color: var(--brick); }
+.note { background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: .75rem .9rem; font-size: .9rem; margin-top: 1rem; }
+@media print {
+  body { background: #fff; color: #000; }
+  .wrap { max-width: none; padding: 0; }
+  .noprint { display: none !important; }
+  .card { background: #fff; color: #000; border: 3px solid #000; box-shadow: none; max-width: 15cm; margin: 2cm auto; }
+  .card .code { background: #fff; color: #000; border: 2px dashed #000; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="brand noprint">GroupDarts</p>
+
+  <div id="loading"><div class="spinner" aria-hidden="true"></div><p class="center muted" id="loading-text">One moment…</p></div>
+
+  <!-- Choosing -->
+  <main id="choose" class="hidden">
+    <h1>Give a game</h1>
+    <p class="muted">A game of darts for their whole group, at the pub you pick. They get a code to type on the board; you get a card to print or send.</p>
+
+    <form id="form" novalidate>
+      <label class="field" for="pub">Where</label>
+      <select id="pub"></select>
+
+      <label class="field">How long</label>
+      <div class="lengths" id="lengths" role="group" aria-label="How long"></div>
+
+      <div class="names">
+        <div><label class="field" for="to">To <span class="muted">(optional)</span></label><input type="text" id="to" maxlength="40" autocomplete="off" placeholder="Alex"></div>
+        <div><label class="field" for="from">From <span class="muted">(optional)</span></label><input type="text" id="from" maxlength="40" autocomplete="name" placeholder="Jo"></div>
+      </div>
+
+      <button type="submit" class="pay" id="pay" disabled>Pay by card</button>
+      <p class="small">You pay on Stripe’s secure page. The code comes to the email you give there, straight away. One session for the whole group, up to the time on the card.</p>
+      <div id="error" class="error hidden" role="alert"></div>
+    </form>
+  </main>
+
+  <!-- Back from Stripe -->
+  <main id="done" class="hidden">
+    <h1 class="noprint" id="done-h">Here’s your gift</h1>
+    <div class="card" id="card">
+      <div class="eyebrow">A gift for you</div>
+      <div class="what" id="card-what"></div>
+      <div class="for" id="card-for"></div>
+      <div class="code" id="card-code"></div>
+      <p class="how">At the board, tap <b>GOT A CODE?</b> and type this code.</p>
+      <p class="from" id="card-from"></p>
+      <div class="site">GROUPDARTS.COM</div>
+    </div>
+    <div class="actions noprint">
+      <button type="button" class="btn primary" id="print">Print the card</button>
+      <button type="button" class="btn" id="copy">Copy the code</button>
+      <button type="button" class="btn" id="share" hidden>Send it</button>
+    </div>
+    <p class="note noprint" id="done-note"></p>
+    <p class="center noprint"><a class="muted" href="gift.html">Give another</a></p>
+  </main>
+
+  <main id="problem" class="hidden center">
+    <h1 id="problem-h" style="margin-top:2.5rem">Not found</h1>
+    <p class="muted" id="problem-text"></p>
+    <p><a class="btn" href="gift.html">Start again</a></p>
+  </main>
+</div>
+
+<script>window.PAY_MOCK_SCRIPT = 'gift-mock.js';</script>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var cfg = window.PAY_CONFIG || {};
+  var host = window.location.hostname;
+  var isLocal = host === 'localhost' || host === '127.0.0.1' || host === '' || host === '[::1]' || /\.local$/.test(host);
+  var q = new URLSearchParams(window.location.search);
+  var MOCK = isLocal && q.has('mock') ? window.GIFT_MOCK : null;
+  var ref = (/(?:^|&)ref=([A-Za-z0-9_-]{43})(?:&|$)/.exec(window.location.hash.replace(/^#/, '')) || [])[1] || '';
+  var url = cfg.giftUrl || '';
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) { ['loading', 'choose', 'done', 'problem'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+  function money(minor, currency) {
+    var symbol = { GBP: '£', EUR: '€', USD: '$', ZAR: 'R' }[String(currency || 'GBP').toUpperCase()] || '';
+    return symbol + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
+  }
+  function problem(title, text) { $('problem-h').textContent = title; $('problem-text').textContent = text; show('problem'); }
+  function toast(text) { $('done-note').textContent = text; }
+
+  // ---- talking to gift-voucher (or, on localhost with ?mock, to a fake) ----------------------
+  async function call(body) {
+    if (MOCK) return MOCK.call(body);
+    var r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: cfg.anonKey, authorization: 'Bearer ' + cfg.anonKey },
+      body: JSON.stringify(body)
+    });
+    var b = await r.json().catch(function () { return {}; });
+    if (!r.ok && !b.reason) b.reason = 'http_' + r.status;
+    return b;
+  }
+
+  // ---- choosing ---------------------------------------------------------------------------
+  var venues = [];
+  var chosen = { pub: null, minutes: null };
+
+  // ?pub= is a location id, or the pub's page name on groupdarts.com (rising-sun, metropolis).
+  function slugOf(name) { return String(name || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function pubOf(id) { return venues.filter(function (v) { return v.locationId === id || (id && slugOf(v.venue) === id); })[0] || null; }
+
+  function drawLengths() {
+    var v = pubOf(chosen.pub);
+    var box = $('lengths');
+    box.textContent = '';
+    (v ? v.lengths : []).forEach(function (l) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', l.minutes + ' minutes, ' + money(l.priceMinor, v.currency));
+      b.setAttribute('aria-pressed', String(chosen.minutes === l.minutes));
+      var big = document.createElement('b'); big.textContent = l.minutes + ' min';
+      var small = document.createElement('span'); small.textContent = money(l.priceMinor, v.currency);
+      b.appendChild(big); b.appendChild(small);
+      b.addEventListener('click', function () { chosen.minutes = l.minutes; drawLengths(); });
+      box.appendChild(b);
+    });
+    var price = v && v.lengths.filter(function (l) { return l.minutes === chosen.minutes; })[0];
+    $('pay').disabled = !price;
+    $('pay').textContent = price ? 'Pay ' + money(price.priceMinor, v.currency) + ' by card' : 'Pick how long';
+  }
+
+  async function startChoosing() {
+    var b;
+    try { b = await call({ action: 'options' }); } catch (e) { b = {}; }
+    if (!b.ok) { problem('Not just now', 'Gift vouchers can’t be bought just now. Try again in a minute.'); return; }
+    venues = b.venues || [];
+    if (venues.length === 0) { problem('Coming soon', 'None of our pubs sell gift vouchers yet.'); return; }
+    var sel = $('pub');
+    venues.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v.locationId; o.textContent = v.venue;
+      sel.appendChild(o);
+    });
+    chosen.pub = (pubOf(q.get('pub')) || venues[0]).locationId;
+    sel.value = chosen.pub;
+    var m = Number(q.get('m'));
+    chosen.minutes = m === 30 || m === 60 ? m : 60;
+    sel.addEventListener('change', function () { chosen.pub = sel.value; drawLengths(); });
+    drawLengths();
+    show('choose');
+  }
+
+  $('form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = $('pay');
+    btn.disabled = true;
+    $('error').classList.add('hidden');
+    var src = q.get('src');
+    var b;
+    try {
+      b = await call({
+        action: 'checkout', locationId: chosen.pub, minutes: chosen.minutes,
+        toName: $('to').value, fromName: $('from').value,
+        source: src === 'site' || src === 'email' ? src : 'pay',
+        storyToken: ref || undefined
+      });
+    } catch (err) { b = {}; }
+    if (b.ok && b.url) { window.location.href = b.url; return; }
+    $('error').textContent = b.message || 'Card payment couldn’t start. Try again in a moment.';
+    $('error').classList.remove('hidden');
+    btn.disabled = false;
+  });
+
+  // ---- back from Stripe: the card ------------------------------------------------------------
+  async function showOrder(sessionId) {
+    var tries = 0;
+    $('loading-text').textContent = 'Payment received. Making your code…';
+    while (true) {
+      var b;
+      try { b = await call({ action: 'show', sessionId: sessionId }); } catch (e) { b = {}; }
+      if (b.ok && b.state === 'ready') return drawCard(b);
+      if (b.ok && b.state === 'refunded') { problem('Refunded', 'This gift was refunded, so its code no longer works.'); return; }
+      if (b.reason === 'not_found') { problem('Not found', 'This link doesn’t match a gift. Check your email for the code.'); return; }
+      // Stripe tells us a moment after it sends you back. Keep asking for about a minute.
+      if (++tries > 30) {
+        problem('Still on its way', 'Your payment went through, and the code will come by email. If it hasn’t arrived in ten minutes, email darts@hawktivity.com.');
+        return;
+      }
+      await new Promise(function (r) { setTimeout(r, 2000); });
+    }
+  }
+
+  function drawCard(o) {
+    $('card-what').textContent = o.minutes + ' minutes of darts';
+    $('card-for').textContent = (o.toName ? 'For ' + o.toName + ' and friends' : 'For you and your friends') + ', at ' + o.venue;
+    $('card-code').textContent = o.code;
+    $('card-from').textContent = o.fromName ? 'From ' + o.fromName : '';
+    $('card-from').classList.toggle('hidden', !o.fromName);
+    $('done-h').textContent = o.used ? 'This gift has been played' : 'Here’s your gift';
+    $('done-note').textContent = o.used
+      ? 'Its code has been used at the board.'
+      : o.emailed
+        ? 'We’ve emailed the code to ' + o.emailHint + ', with a link back to this card. Print it, or send the code on.'
+        : 'The code is on its way to your email too. Print the card, or send the code on.';
+    if (navigator.share) {
+      $('share').hidden = false;
+      $('share').onclick = function () {
+        navigator.share({ text: 'A game of darts for you at ' + o.venue + '! At the board, tap GOT A CODE? and type ' + o.code + '. groupdarts.com' })
+          .catch(function () {});
+      };
+    }
+    $('copy').onclick = function () {
+      navigator.clipboard.writeText(o.code).then(function () { toast('Copied ' + o.code + '.'); }, function () { toast('Press and hold the code to copy it.'); });
+    };
+    $('print').onclick = function () { window.print(); };
+    document.title = 'A gift: ' + o.minutes + ' minutes of darts';
+    show('done');
+  }
+
+  var sid = q.get('s');
+  if (sid) {
+    if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(sid)) problem('Not found', 'This link doesn’t match a gift. Check your email for the code.');
+    else showOrder(sid);
+  } else {
+    startChoosing();
+  }
+})();
+</script>
+</body>
+</html>
