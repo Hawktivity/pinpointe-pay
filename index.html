@@ -290,7 +290,7 @@ button:focus-visible, input:focus-visible {
              discount into the code it shows. This page cannot apply one, so it only says where. -->
         <p class="hint" id="code-hint" hidden>Got a staff or leaflet code? Type it on the board&rsquo;s screen before you pay.</p>
         <div id="pay-notice-slot" hidden></div>
-        <!-- An ambassador's own share, covered (25 Nov 2026; the whole share, every game, 13 Dec). Quiet, because almost
+        <!-- An ambassador's own share, covered (25 Nov 2026; the whole share, every game and extra time, 13 Dec). Quiet, because almost
              nobody is one; shown only while the programme has ambassadors and this game has a
              share to cover. Face ID proves who it is. See offerAmbassador. -->
         <button class="link" id="amb-cover" type="button" hidden>Ambassador? Play free</button>
@@ -1686,7 +1686,9 @@ button:focus-visible, input:focus-visible {
     el('amb-cover').hidden = true;
     ambReady = null;
     var f = splitFigures(data);
-    var possible = kindOf(data) === 'new' && !!data.splitPayment && !data.codeExpired
+    // A new game or extra time (Richard, 13 Dec: "they should never pay"); never a join, which is
+    // one person's own seat with nobody else to pay the rest.
+    var possible = (kindOf(data) === 'new' || kindOf(data) === 'ext') && !!data.splitPayment && !data.codeExpired
       && !f.cover && f.available > 0
       && (!!AMBASSADOR_URL || typeof CONFIG.ambassadorTransport === 'function')
       && !!window.HawkPasskey;
