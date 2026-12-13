@@ -176,12 +176,12 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
 
   <!-- ===== the passkey ===== -->
   <section id="faceid" class="hidden">
-    <h1>Set up Face ID</h1>
+    <h1>Set up your phone</h1>
     <p class="lede">This is how the board knows it&rsquo;s you. Your phone keeps it: we never see your face or
       fingerprint, and there&rsquo;s no password to remember.</p>
     <p class="note hidden" id="faceid-note"></p>
-    <button class="go" id="create" type="button">Set up Face ID</button>
-    <button class="second hidden" id="use-existing" type="button">Use the Face ID already on this phone</button>
+    <button class="go" id="create" type="button">Set up fingerprint or Face ID</button>
+    <button class="second hidden" id="use-existing" type="button">Use the fingerprint or Face ID already set up here</button>
     <p class="error hidden" id="faceid-error"></p>
     <button class="quiet" id="faceid-back" type="button">Back</button>
   </section>
@@ -199,7 +199,7 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
   <section id="signin" class="hidden">
     <h1>Ambassador</h1>
     <p class="lede">Your free games and what you&rsquo;ve earned.</p>
-    <button class="go" id="signin-go" type="button">Open with Face ID</button>
+    <button class="go" id="signin-go" type="button">Open with fingerprint or Face ID</button>
     <p class="error hidden" id="signin-error"></p>
     <p class="privacy">GroupDarts ambassadors are invited by us. If you have an invite, open the link in the email
       we sent you first.</p>
@@ -214,7 +214,7 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
       <ol class="steps">
         <li>At the board, add your players and choose how long to play.</li>
         <li>Scan the board&rsquo;s QR code with this phone.</li>
-        <li>Before your friends pay, tap <b>Ambassador? Play free</b> and use Face ID.</li>
+        <li>Before your friends pay, tap <b>Ambassador? Play free</b> and use your fingerprint or Face ID.</li>
         <li>Your friends scan the same code and pay the rest.</li>
       </ol>
       <p>Your share is free every game, as long as someone else in your group pays. You earn <b>10%</b> of
@@ -334,7 +334,7 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
       if (data.lastName) el('lastName').value = data.lastName;
       if (data.enrolled) {
         el('details-title').textContent = 'Set up this phone';
-        el('details-lede').textContent = 'You’re already an ambassador. Check your details and set up Face ID on this phone too.';
+        el('details-lede').textContent = 'You’re already an ambassador. Check your details and set up your fingerprint or Face ID on this phone too.';
       } else {
         el('details-lede').innerHTML = '';
         var hi = document.createElement('span');
@@ -421,7 +421,7 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
       if (e && e.name === 'InvalidStateError') {
         // This phone already holds a passkey for them (a remembered player, or an earlier
         // invite). Using it is enough; the options for that are fetched now, before the tap.
-        el('faceid-note').textContent = 'This phone already has your Face ID for GroupDarts. Use that instead.';
+        el('faceid-note').textContent = 'This phone is already set up for your GroupDarts ambassador account. Use that instead.';
         el('faceid-note').classList.remove('hidden');
         el('create').classList.add('hidden');
         post({ action: 'enrol_existing_options' }).then(function (data) {
@@ -432,7 +432,7 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
         return;
       }
       if (!(e && e.name === 'NotAllowedError')) {
-        error('faceid-error', 'Face ID didn’t work. Try again.');
+        error('faceid-error', 'That didn’t work. Try again.');
       }
     });
   });
@@ -445,7 +445,7 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
       return post(Object.assign({ action: 'enrol_existing', challengeId: existing.challengeId, credential: credential }, details));
     }).then(finished).catch(function (e) {
       busy = false;
-      if (!(e && e.name === 'NotAllowedError')) error('faceid-error', 'Face ID didn’t work. Try again.');
+      if (!(e && e.name === 'NotAllowedError')) error('faceid-error', 'That didn’t work. Try again.');
       // A used challenge is no good twice: fresh options for the next tap.
       post({ action: 'enrol_existing_options' }).then(function (data) { if (data.ok) existing = data; });
     });
@@ -539,12 +539,12 @@ details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
         return;
       }
       error('signin-error', data.reason === 'not_ambassador'
-        ? 'That Face ID isn’t an ambassador’s. Use the phone you set up from your invite.'
+        ? 'This phone isn’t set up as an ambassador’s. Use the phone you set up from your invite.'
         : (data.message || 'Something went wrong. Try again.'));
       fetchAppOptions();
     }).catch(function (e) {
       busy = false;
-      if (!(e && e.name === 'NotAllowedError')) error('signin-error', 'Face ID didn’t work. Try again.');
+      if (!(e && e.name === 'NotAllowedError')) error('signin-error', 'That didn’t work. Try again.');
       fetchAppOptions();
     });
   });

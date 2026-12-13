@@ -1750,7 +1750,7 @@ button:focus-visible, input:focus-visible {
       ambBusy = false;
       // Cancelled at the Face ID prompt, or it timed out: nothing to say, just ready again.
       if (!(error && error.name === 'NotAllowedError')) {
-        notice('amb-notice-slot', 'Face ID didn’t work', 'Try again, or pay as normal.');
+        notice('amb-notice-slot', 'That didn’t work', 'Try again, or pay as normal.');
       }
       offerAmbassador(session);
     });

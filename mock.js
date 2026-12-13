@@ -697,7 +697,7 @@
     if (request.action === 'app' || request.action === 'app_data') {
       if (request.action === 'app' && scenario === 'appnotamb') {
         return later(body({ ok: false, reason: 'not_ambassador',
-          message: 'That Face ID isn’t an ambassador’s. Your group pays as normal.' }, 403), 400);
+          message: 'This phone isn’t set up as an ambassador’s. Your group pays as normal.' }, 403), 400);
       }
       var app = mockAmbassadorApp(scenario === 'appnew');
       if (request.action === 'app') app.token = 'mock-app-token-000000000000000000';
