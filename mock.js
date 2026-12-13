@@ -60,9 +60,9 @@
  * are told apart (Nov 2026). &board=<name> names it something else; &board= (empty) sends no
  * name, which is what an unnamed board or an older backend answers.
  * Ambassadors (25 Nov 2026), the same £20 for 4:
- *   ambassador    nobody has paid: "Ambassador? Cover my share · £5.00"; Face ID covers it,
+ *   ambassador    nobody has paid: "Ambassador? Play free · £5.00"; Face ID covers it,
  *                 then the screen is this phone's covered share and £15 still to pay
- *   ambused       the same, but the ambassador has had today's share: refused
+ *   ambused       the same, but another ambassador covered theirs a moment ago: refused
  *   ambcovered    Jess (an ambassador) has covered hers: the rest share £15
  *   ambcovered8   &players=8 of the same: Jess's £2.50, the other seven owe £2.50 each,
  *                 under the £5 minimum, so one of them pays the rest
@@ -72,6 +72,11 @@
  *   invitephone   already enrolled: a link for another phone
  *   inviteexisting  this phone already has their passkey: "Use the Face ID already here"
  *   inviteexpired an expired link
+ * ambassador.html with no &i, the ambassador's app (13 Dec 2026):
+ *   (default)     Face ID opens it: owed £12.30 (due), two months of statement
+ *   appnew        just enrolled: nothing earned yet
+ *   appnotamb     the Face ID is not an ambassador's: refused
+ *   Add &token to start signed in (as a phone that opened it earlier this week).
  * Add &back=1&s=x to any of them to see Stripe's back link release a held share
  * (window.lastRelease). Every checkout request is kept on window.checkoutRequests.
  * Add &logo to any of them for a venue logo at the top (a placeholder, not any real venue's),
@@ -616,7 +621,36 @@
   };
 
 
-  // Ambassadors: the pay page's "Ambassador? Cover my share", and ambassador.html. Every
+  // The ambassador app's answer: a made-up ambassador, Jess, this month and last.
+  function mockAmbassadorApp(fresh) {
+    var now = new Date();
+    var ym = function (back) {
+      var d = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    };
+    var at = function (days) { return new Date(now.getTime() - days * 864e5).toISOString(); };
+    var statement = fresh
+      ? { currency: 'GBP', commissionPercent: 10, minimumPayoutMinor: 1000, earnedMinor: 0, paidMinor: 0,
+          balanceMinor: 0, months: [], games: [], payouts: [] }
+      : { currency: 'GBP', commissionPercent: 10, minimumPayoutMinor: 1000, earnedMinor: 2430, paidMinor: 1200,
+          balanceMinor: 1230,
+          months: [
+            { month: ym(0), games: 8, coveredMinor: 4100, othersPaidMinor: 12300, commissionMinor: 1230, earnedMinor: 1230 },
+            { month: ym(1), games: 7, coveredMinor: 4000, othersPaidMinor: 12000, commissionMinor: 1200, earnedMinor: 1200 }
+          ],
+          games: [
+            { at: at(1), venue: 'Metropolis Epsom', players: 4, coverMinor: 500, othersPaidMinor: 1500, commissionMinor: 150 },
+            { at: at(3), venue: 'The Rising Sun', players: 2, coverMinor: 1000, othersPaidMinor: 1000, commissionMinor: 100 },
+            { at: at(6), venue: 'Metropolis Epsom', players: 5, coverMinor: 400, othersPaidMinor: 1800, commissionMinor: 180 }
+          ],
+          payouts: [{ id: 'p1', paidAt: at(12), amountMinor: 1200, method: 'wise', reference: 'Wise 1234' }] };
+    return { ok: true, firstName: 'Jess', lastName: 'Example', termsVersion: '2026-12-13', statement: statement };
+  }
+  if (new URLSearchParams(window.location.search).has('token')) {
+    try { window.localStorage.setItem('groupdarts-ambassador-token', 'mock-app-token-000000000000000000'); } catch (e) { /* */ }
+  }
+
+  // Ambassadors: the pay page's "Ambassador? Play free", and ambassador.html. Every
   // request is kept on window.ambassadorRequests.
   window.ambassadorRequests = [];
   window.PAY_CONFIG.ambassadorTransport = function (request) {
@@ -628,8 +662,8 @@
     }
     if (request.action === 'cover') {
       if (scenario === 'ambused') {
-        return later(body({ ok: false, reason: 'used_today',
-          message: 'You’ve already had your covered share today. It’s once a day.' }, 409), 500);
+        return later(body({ ok: false, reason: 'split_has_cover',
+          message: 'An ambassador’s share is already covered on this game. It’s one per game.' }, 409), 500);
       }
       ambCovered = true;
       return later(body({ ok: true, coverMinor: 500, firstName: 'Jess', shareId: 'mock-cover-share',
@@ -641,7 +675,7 @@
           message: 'This invite link has run out. Ask us for a new one.' }, 400));
       }
       return later(body({ ok: true, firstName: 'Jess', lastName: scenario === 'invitephone' ? 'Mock' : null,
-        email: 'j***@example.com', enrolled: scenario === 'invitephone', termsVersion: '2026-11-24', passkeys: true }), 300);
+        email: 'j***@example.com', enrolled: scenario === 'invitephone', termsVersion: '2026-12-13', passkeys: true }), 300);
     }
     if (request.action === 'enrol_options') {
       var m = /^(\d{4})-/.exec(request.dateOfBirth || '');
@@ -656,6 +690,21 @@
     if (request.action === 'enrol' || request.action === 'enrol_existing') {
       window.lastAmbassadorEnrol = request;
       return later(body({ ok: true, firstName: request.firstName }), 500);
+    }
+    if (request.action === 'app_options') {
+      return later(body({ ok: true, challengeId: '00000000-0000-4000-8000-000000000007', options: mockOptions.get }), 200);
+    }
+    if (request.action === 'app' || request.action === 'app_data') {
+      if (request.action === 'app' && scenario === 'appnotamb') {
+        return later(body({ ok: false, reason: 'not_ambassador',
+          message: 'This phone isn’t set up as an ambassador’s. Your group pays as normal.' }, 403), 400);
+      }
+      var app = mockAmbassadorApp(scenario === 'appnew');
+      if (request.action === 'app') app.token = 'mock-app-token-000000000000000000';
+      return later(body(app), 400);
+    }
+    if (request.action === 'app_signout') {
+      return later(body({ ok: true }), 100);
     }
     return later(body({ ok: false, reason: 'unknown', message: 'Something went wrong. Try again.' }, 400));
   };

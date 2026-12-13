@@ -14,6 +14,8 @@
 /* ---------------------------------------------------------------------------
    Ambassadors (25 Nov 2026): invite one by email, see who has enrolled and how many
    games their covered share has been used on, end one.
+   Ambassador app (13 Dec 2026): what each one is owed (10% of what their groups pay), their
+   statement, and a record of each Wise payment (paid by hand once they are owed GBP 10+).
 
    Signed in with Google, sharing the sessions dashboard's login. Hawktivity accounts only:
    dashboard_ambassadors() and the ambassador function's admin actions both ask
@@ -87,6 +89,20 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
 .chip.ended, .chip.invite_expired, .chip.unlinked { color: var(--dimmer); }
 .actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
 .empty { color: var(--dimmer); font-size: 13px; }
+.owed { font-variant-numeric: tabular-nums; }
+.owed.due { color: #bfe6c6; }
+.statement { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 12px; background: var(--ink); padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; color: var(--dim); }
+.statement table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.statement th, .statement td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--line); font-weight: 500; }
+.statement th:first-child, .statement td:first-child { text-align: left; }
+.statement th { color: var(--dimmer); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+.statement form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.statement input { min-height: 38px; padding: 0 10px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 8px; color: var(--paper); font: 500 14px/1 var(--body); }
+.statement input.amount { width: 7.5em; }
+.statement input.ref { flex: 1 1 10em; }
+.payline { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.due-list { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.due-list div { display: flex; justify-content: space-between; gap: 12px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100% - 32px)); background: var(--paper); color: var(--ink); border-radius: 12px; padding: 14px 16px; font: 500 14px/1.4 var(--body); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 </style>
 </head>
@@ -120,14 +136,15 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
     <div class="head">
       <div class="eyebrow">GroupDarts <span id="envtag" class="envtag" hidden></span></div>
       <h1>Ambassadors</h1>
-      <p>Once a day an ambassador’s own share of a new game is covered, up to £5, while their friends pay the
-        rest by card. They have to be 18 or over and use their own phone’s Face ID.</p>
+      <p>An ambassador’s own share of a new game or extra time is free, every time, as long as someone else in the group
+        pays the rest by card. They earn 10% of what the rest of the group pays. They have to be 18 or over
+        and use their own phone’s fingerprint or Face ID.</p>
       <div class="top-links"><a class="link" id="back-link" href="../">Sessions</a><a class="link" id="codes-link" href="../codes/">Codes</a></div>
     </div>
 
     <div class="card">
       <h2>Invite someone</h2>
-      <p>We email them a link. On it they give their name and date of birth, accept the terms and set up Face ID.
+      <p>We email them a link. On it they give their name and date of birth, accept the terms and set up their fingerprint or Face ID.
         The link works for 14 days.</p>
       <form class="invite" id="invite-form" autocomplete="off">
         <input class="wide" id="invite-email" type="email" inputmode="email" placeholder="Their email" autocapitalize="off" autocorrect="off" spellcheck="false" required>
@@ -137,6 +154,12 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
         <p class="error wide" id="invite-error" role="alert" hidden></p>
         <p class="devlink wide" id="invite-dev" hidden></p>
       </form>
+    </div>
+
+    <div class="card" id="due-card" hidden>
+      <h2>To pay by Wise</h2>
+      <p>Owed £10 or more. Pay each one by Wise, then open their statement and record it. Less than £10 carries over.</p>
+      <div class="due-list" id="due-list"></div>
     </div>
 
     <section class="view" style="gap:12px">
@@ -165,7 +188,7 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
   var CFG = window.PAY_CONFIG || {};
   var MOCK = window.AMBASSADORS_MOCK || null;
   var $ = function (id) { return document.getElementById(id); };
-  var state = { email: '', people: [], busy: false };
+  var state = { email: '', people: [], busy: false, open: null };
 
   var VIEWS = ['loading', 'signin', 'denied', 'app'];
   function show(id) { VIEWS.forEach(function (v) { $(v).hidden = v !== id; }); }
@@ -287,9 +310,12 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
         facts.appendChild(span);
       }
       if (p.enrolledAt) fact('Joined', day(p.enrolledAt));
-      fact('Games covered', String(p.covers || 0), '(' + money(p.coveredMinor || 0) + ')');
+      fact('Free games', String(p.covers || 0), '(' + money(p.coveredMinor || 0) + ')');
       if (p.lastCoverAt) fact('Last', day(p.lastCoverAt));
-      if (p.coveredToday) fact('', 'Used today');
+      if (p.coversToday) fact('Today', String(p.coversToday), p.coversToday === 1 ? 'game' : 'games');
+      fact('This month', money(p.monthEarnedMinor || 0));
+      fact('Owed', money(p.balanceMinor || 0));
+      if ((p.balanceMinor || 0) >= MIN_PAYOUT) facts.lastChild.querySelector('b').className = 'owed due';
       if (p.status === 'invited' && p.inviteExpiresAt) fact('Link works until', day(p.inviteExpiresAt));
       if (p.endedAt) fact('Ended', day(p.endedAt), p.endedBy ? 'by ' + p.endedBy : '');
 
@@ -297,9 +323,23 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
       li.appendChild(chip);
       li.appendChild(facts);
 
+      var actions = document.createElement('div');
+      actions.className = 'actions';
+      var stButton = document.createElement('button');
+      stButton.className = 'small';
+      stButton.type = 'button';
+      stButton.textContent = 'Statement';
+      actions.appendChild(stButton);
+      var panel = document.createElement('div');
+      panel.className = 'statement';
+      panel.hidden = true;
+      stButton.addEventListener('click', function () {
+        if (!panel.hidden) { panel.hidden = true; return; }
+        openStatement(p, panel);
+      });
+      if (state.open === p.id) openStatement(p, panel);
+
       if (p.status !== 'ended') {
-        var actions = document.createElement('div');
-        actions.className = 'actions';
         var again = document.createElement('button');
         again.className = 'small';
         again.type = 'button';
@@ -312,10 +352,131 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
         end.addEventListener('click', function () { endOne(p, end); });
         actions.appendChild(again);
         actions.appendChild(end);
-        li.appendChild(actions);
       }
+      li.appendChild(actions);
+      li.appendChild(panel);
       list.appendChild(li);
     });
+    renderDue();
+  }
+
+  var MIN_PAYOUT = 1000;
+  function nameOf(p) { return [p.firstName, p.lastName].filter(Boolean).join(' ') || p.email; }
+
+  function renderDue() {
+    var due = state.people.filter(function (p) { return (p.balanceMinor || 0) >= MIN_PAYOUT && !p.isTest; });
+    var list = $('due-list');
+    list.textContent = '';
+    due.forEach(function (p) {
+      var row = document.createElement('div');
+      var who = document.createElement('span');
+      who.textContent = nameOf(p);
+      var amount = document.createElement('b');
+      amount.textContent = money(p.balanceMinor);
+      row.appendChild(who);
+      row.appendChild(amount);
+      list.appendChild(row);
+    });
+    $('due-card').hidden = due.length === 0;
+  }
+
+  // ---- a statement, and recording a Wise payment ------------------------------
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function monthName(ym) { var x = String(ym).split('-'); return (MONTHS[+x[1] - 1] || '') + ' ' + x[0]; }
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+
+  function openStatement(p, panel) {
+    state.open = p.id;
+    panel.hidden = false;
+    panel.textContent = 'Loading…';
+    rpc('dashboard_ambassador_statement', { p_id: p.id }).then(function (r) {
+      if (r.error) throw r.error;
+      drawStatement(p, panel, r.data || {});
+    }).catch(function () { panel.textContent = 'Couldn’t load the statement. Try again.'; });
+  }
+
+  function drawStatement(p, panel, st) {
+    panel.textContent = '';
+    if (!st.ok) { panel.textContent = st.error || 'Couldn’t load the statement.'; return; }
+    var table = el('table');
+    var head = el('tr');
+    ['Month', 'Free games', 'Group paid', '10%'].forEach(function (h) { head.appendChild(el('th', h)); });
+    table.appendChild(head);
+    (st.months || []).forEach(function (m) {
+      var tr = el('tr');
+      [monthName(m.month), String(m.games), money(m.othersPaidMinor), money(m.commissionMinor)].forEach(function (v) { tr.appendChild(el('td', v)); });
+      table.appendChild(tr);
+    });
+    if ((st.months || []).length) panel.appendChild(table);
+    else panel.appendChild(el('p', 'Nothing earned yet.'));
+
+    var totals = el('div', '', 'payline');
+    totals.appendChild(el('span', 'Earned ' + money(st.earnedMinor || 0) + ' · paid ' + money(st.paidMinor || 0)));
+    var owed = el('b', 'Owed ' + money(st.balanceMinor || 0), 'owed' + ((st.balanceMinor || 0) >= MIN_PAYOUT ? ' due' : ''));
+    totals.appendChild(owed);
+    panel.appendChild(totals);
+
+    (st.payouts || []).forEach(function (pay) {
+      var line = el('div', '', 'payline');
+      line.appendChild(el('span', 'Paid ' + money(pay.amountMinor) + ' on ' + day(pay.paidAt) + (pay.reference ? ' · ' + pay.reference : '')));
+      var undo = el('button', 'Undo', 'small danger');
+      undo.type = 'button';
+      undo.addEventListener('click', function () {
+        if (!window.confirm('Take back the ' + money(pay.amountMinor) + ' payment recorded for ' + nameOf(p) + '? Only if it was recorded by mistake.')) return;
+        undo.disabled = true;
+        rpc('dashboard_ambassador_void_payout', { p_payout_id: pay.id }).then(function (r) {
+          if (r.error) throw r.error;
+          if (r.data && r.data.ok === false) { toast(r.data.error || 'That didn’t work.'); undo.disabled = false; return; }
+          toast('Payment taken back.');
+          return load();
+        }).catch(function () { toast('That didn’t work. Try again.'); undo.disabled = false; });
+      });
+      line.appendChild(undo);
+      panel.appendChild(line);
+    });
+
+    if ((st.balanceMinor || 0) > 0) {
+      var form = el('form');
+      form.appendChild(el('span', 'Paid by Wise: £'));
+      var amount = el('input', undefined, 'amount');
+      amount.type = 'text';
+      amount.inputMode = 'decimal';
+      amount.value = ((st.balanceMinor || 0) / 100).toFixed(2);
+      amount.setAttribute('aria-label', 'Amount paid, pounds');
+      var ref = el('input', undefined, 'ref');
+      ref.type = 'text';
+      ref.maxLength = 100;
+      ref.placeholder = 'Wise transfer number (not bank details)';
+      var go = el('button', 'Record payment', 'small');
+      go.type = 'submit';
+      form.appendChild(amount);
+      form.appendChild(ref);
+      form.appendChild(go);
+      var err = el('p', '', 'error');
+      err.hidden = true;
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        err.hidden = true;
+        var pounds = parseFloat(String(amount.value).replace(/[£,\s]/g, ''));
+        var minor = Math.round(pounds * 100);
+        if (!(minor > 0)) { err.textContent = 'Type the amount you paid.'; err.hidden = false; return; }
+        if (!window.confirm('Record ' + money(minor) + ' paid to ' + nameOf(p) + ' by Wise?')) return;
+        go.disabled = true;
+        rpc('dashboard_ambassador_payout', { p_id: p.id, p_amount_minor: minor, p_reference: ref.value.trim() }).then(function (r) {
+          if (r.error) throw r.error;
+          if (r.data && r.data.ok === false) { err.textContent = r.data.error || 'That didn’t work.'; err.hidden = false; go.disabled = false; return; }
+          toast(money(minor) + ' recorded for ' + nameOf(p) + '.');
+          return load();
+        }).catch(function () { err.textContent = 'That didn’t work. Try again.'; err.hidden = false; go.disabled = false; });
+      });
+      panel.appendChild(form);
+      panel.appendChild(err);
+    }
   }
 
   // ---- actions --------------------------------------------------------------
@@ -373,7 +534,7 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
 
   function endOne(p, button) {
     var name = [p.firstName, p.lastName].filter(Boolean).join(' ') || p.email;
-    if (!window.confirm('End ' + name + ' as an ambassador? Their share stops being covered straight away. You can invite them again later.')) return;
+    if (!window.confirm('End ' + name + ' as an ambassador? Their free share and their code stop working straight away, and their app signs out. What they are owed stays on their statement. You can invite them again later.')) return;
     button.disabled = true;
     rpc('dashboard_end_ambassador', { p_id: p.id }).then(function (r) {
       if (r.error) throw r.error;

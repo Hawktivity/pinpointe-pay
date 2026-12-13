@@ -290,10 +290,10 @@ button:focus-visible, input:focus-visible {
              discount into the code it shows. This page cannot apply one, so it only says where. -->
         <p class="hint" id="code-hint" hidden>Got a staff or leaflet code? Type it on the board&rsquo;s screen before you pay.</p>
         <div id="pay-notice-slot" hidden></div>
-        <!-- An ambassador's own share, covered once a day (25 Nov 2026). Quiet, because almost
+        <!-- An ambassador's own share, covered (25 Nov 2026; the whole share, every game and extra time, 13 Dec). Quiet, because almost
              nobody is one; shown only while the programme has ambassadors and this game has a
              share to cover. Face ID proves who it is. See offerAmbassador. -->
-        <button class="link" id="amb-cover" type="button" hidden>Ambassador? Cover my share</button>
+        <button class="link" id="amb-cover" type="button" hidden>Ambassador? Play free</button>
         <div id="amb-notice-slot" hidden></div>
       </div>
 
@@ -780,7 +780,7 @@ button:focus-visible, input:focus-visible {
     }
 
     // An ambassador's covered share that was handed back because the group never finished:
-    // nothing to pay and nothing to refund, but their free share for today is still theirs.
+    // nothing to pay and nothing to refund.
     if (data.share && data.share.paidVia === 'ambassador' && data.share.state === 'released'
         && data.share.splitState === 'abandoned') {
       showCoverReleased(data);
@@ -1129,8 +1129,9 @@ button:focus-visible, input:focus-visible {
       : total - paid;
     var available = remaining - held;
     // With an ambassador's share covered, the rest of the price is shared by the rest of the
-    // group, and the server says what one more head pays (perHeadMinor). Its covered share is
-    // capped at £5, so that can be more than the price over the players.
+    // group, and the server says what one more head pays (perHeadMinor). The covered share is
+    // one head's share rounded down (it was capped at £5 until 13 Dec), so that can be a penny
+    // or two more than the price over the players.
     var perHead = split && typeof split.perHeadMinor === 'number'
       ? split.perHeadMinor
       : Math.ceil(total / Math.max(1, Number(data.players) || 1));
@@ -1595,7 +1596,7 @@ button:focus-visible, input:focus-visible {
 
     el('share-title').textContent = covered ? 'Your share is covered' : 'Your share is paid';
     el('share-blurb').textContent = left > 0
-      ? (covered ? 'Your ' + money(mine, data.currency) + ' share is on us today. '
+      ? (covered ? 'Your ' + money(mine, data.currency) + ' share is on us. '
                  : 'Your ' + money(mine, data.currency) + ' is paid. ')
         + money(left, data.currency)
         + ' still to pay — the board starts once it’s all in. Everyone else scans the code '
@@ -1633,7 +1634,7 @@ button:focus-visible, input:focus-visible {
   /**
    * An ambassador covered their share, but the group never finished paying (or the board moved
    * on), so the game never started. Nothing was charged and nothing goes back: the share was
-   * simply handed back, and today's covered share is theirs to use on another game.
+   * simply handed back.
    */
   function showCoverReleased(data) {
     splitWatch++;
@@ -1655,7 +1656,7 @@ button:focus-visible, input:focus-visible {
             : why === 'quote_changed'
               ? 'The board changed the game while it was being paid for. '
               : 'Your group didn’t finish paying, so the board never started. ')
-      + 'Nothing was charged, and your covered share for today is still yours to use.';
+      + 'Nothing was charged.';
     el('share-rest').hidden = true;
     el('share-hint').hidden = true;
     el('share-refresh').hidden = true;
@@ -1665,8 +1666,8 @@ button:focus-visible, input:focus-visible {
 
   // ---- 3c. an ambassador's share ------------------------------------------------
   //
-  // Once a day an ambassador's own share of a new game is covered (up to £5) while the rest of
-  // the group pays the rest by card (25 Nov 2026). The page asks the ambassador function first,
+  // An ambassador's own share of a new game is covered while the rest of the group pays the
+  // rest by card (25 Nov 2026; since 13 Dec the whole share, as many games a day as they like). The page asks the ambassador function first,
   // and shows the button only when it says yes -- while the programme has ambassadors, for a
   // new game of two or more with card payments on. The Face ID options come with that answer:
   // Safari shows a passkey prompt only in direct response to a tap, and a network round trip
@@ -1685,7 +1686,9 @@ button:focus-visible, input:focus-visible {
     el('amb-cover').hidden = true;
     ambReady = null;
     var f = splitFigures(data);
-    var possible = kindOf(data) === 'new' && !!data.splitPayment && !data.codeExpired
+    // A new game or extra time (Richard, 13 Dec: "they should never pay"); never a join, which is
+    // one person's own seat with nobody else to pay the rest.
+    var possible = (kindOf(data) === 'new' || kindOf(data) === 'ext') && !!data.splitPayment && !data.codeExpired
       && !f.cover && f.available > 0
       && (!!AMBASSADOR_URL || typeof CONFIG.ambassadorTransport === 'function')
       && !!window.HawkPasskey;
@@ -1698,7 +1701,7 @@ button:focus-visible, input:focus-visible {
       var answer = result && result.data;
       if (!answer || !answer.ok || !answer.offered) return;
       ambReady = answer;
-      el('amb-cover').textContent = 'Ambassador? Cover my share · ' + money(answer.coverMinor, data.currency);
+      el('amb-cover').textContent = 'Ambassador? Play free · ' + money(answer.coverMinor, data.currency);
       el('amb-cover').disabled = false;
       el('amb-cover').hidden = false;
     }).catch(function () { /* no button: the group pays as normal */ });
@@ -1749,7 +1752,7 @@ button:focus-visible, input:focus-visible {
       ambBusy = false;
       // Cancelled at the Face ID prompt, or it timed out: nothing to say, just ready again.
       if (!(error && error.name === 'NotAllowedError')) {
-        notice('amb-notice-slot', 'Face ID didn’t work', 'Try again, or pay as normal.');
+        notice('amb-notice-slot', 'That didn’t work', 'Try again, or pay as normal.');
       }
       offerAmbassador(session);
     });
