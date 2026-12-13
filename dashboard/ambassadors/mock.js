@@ -16,28 +16,28 @@
     { id: 'a1', email: 'jess.example@example.com', firstName: 'Jess', lastName: 'Example', status: 'active',
       invitedAt: ago(9), invitedBy: 'richard@hawktivity.com', inviteExpiresAt: null, invitesSent: 1,
       enrolledAt: ago(8), endedAt: null, endedBy: null, note: 'Uni darts society', isTest: false,
-      coveredToday: true, coversToday: 2, covers: 6, coveredMinor: 2750, lastCoverAt: ago(0),
-      voucherCode: 'JESS2', newGroups: 4, earnedMinor: 2230, paidMinor: 1000, balanceMinor: 1230, monthEarnedMinor: 1230 },
+      coveredToday: true, coversToday: 2, covers: 15, coveredMinor: 8100, lastCoverAt: ago(0),
+      earnedMinor: 2430, paidMinor: 1200, balanceMinor: 1230, monthEarnedMinor: 1230 },
     { id: 'a2', email: 'sam.example@example.com', firstName: 'Sam', lastName: null, status: 'invited',
       invitedAt: ago(1), invitedBy: 'richard@hawktivity.com', inviteExpiresAt: new Date(now + 13 * 864e5).toISOString(),
       invitesSent: 1, enrolledAt: null, endedAt: null, endedBy: null, note: null, isTest: false,
       coveredToday: false, coversToday: 0, covers: 0, coveredMinor: 0, lastCoverAt: null,
-      voucherCode: null, newGroups: 0, earnedMinor: 0, paidMinor: 0, balanceMinor: 0, monthEarnedMinor: 0 },
+      earnedMinor: 0, paidMinor: 0, balanceMinor: 0, monthEarnedMinor: 0 },
     { id: 'a3', email: 'old.example@example.com', firstName: 'Kit', lastName: 'Former', status: 'ended',
       invitedAt: ago(40), invitedBy: 'richard@hawktivity.com', inviteExpiresAt: null, invitesSent: 1,
       enrolledAt: ago(39), endedAt: ago(5), endedBy: 'richard@hawktivity.com', note: null, isTest: false,
       coveredToday: false, coversToday: 0, covers: 3, coveredMinor: 1500, lastCoverAt: ago(12),
-      voucherCode: null, newGroups: 1, earnedMinor: 650, paidMinor: 0, balanceMinor: 650, monthEarnedMinor: 0 }
+      earnedMinor: 650, paidMinor: 0, balanceMinor: 650, monthEarnedMinor: 0 }
   ];
   var ym = function (back) {
     var d = new Date(); d = new Date(d.getFullYear(), d.getMonth() - back, 1);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   };
-  var payouts = { a1: [{ id: 'p1', paidAt: ago(12), amountMinor: 1000, method: 'wise', reference: 'Wise 1234' }] };
+  var payouts = { a1: [{ id: 'p1', paidAt: ago(12), amountMinor: 1200, method: 'wise', reference: 'Wise 1234' }] };
   var months = {
-    a1: [{ month: ym(0), games: 3, coveredMinor: 1500, othersPaidMinor: 4300, commissionMinor: 430, newGroups: 4, voucherMinor: 800, earnedMinor: 1230 },
-         { month: ym(1), games: 3, coveredMinor: 1250, othersPaidMinor: 6000, commissionMinor: 600, newGroups: 2, voucherMinor: 400, earnedMinor: 1000 }],
-    a3: [{ month: ym(1), games: 3, coveredMinor: 1500, othersPaidMinor: 4500, commissionMinor: 450, newGroups: 1, voucherMinor: 200, earnedMinor: 650 }]
+    a1: [{ month: ym(0), games: 8, coveredMinor: 4100, othersPaidMinor: 12300, commissionMinor: 1230, earnedMinor: 1230 },
+         { month: ym(1), games: 7, coveredMinor: 4000, othersPaidMinor: 12000, commissionMinor: 1200, earnedMinor: 1200 }],
+    a3: [{ month: ym(1), games: 3, coveredMinor: 1500, othersPaidMinor: 6500, commissionMinor: 650, earnedMinor: 650 }]
   };
   var nextPay = 2;
   function statement(id) {
@@ -48,7 +48,7 @@
     return { ok: true, id: id, firstName: p.firstName, lastName: p.lastName, email: p.email, isTest: false,
       currency: 'GBP', commissionPercent: 10, minimumPayoutMinor: 1000,
       earnedMinor: p.earnedMinor, paidMinor: paid, balanceMinor: p.balanceMinor,
-      months: months[id] || [], games: [], newGroups: [], payouts: (payouts[id] || []).slice() };
+      months: months[id] || [], games: [], payouts: (payouts[id] || []).slice() };
   }
   var next = 4;
 

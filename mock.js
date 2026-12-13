@@ -73,7 +73,7 @@
  *   inviteexisting  this phone already has their passkey: "Use the Face ID already here"
  *   inviteexpired an expired link
  * ambassador.html with no &i, the ambassador's app (13 Dec 2026):
- *   (default)     Face ID opens it: code JESS2, owed £12.30 (due), two months of statement
+ *   (default)     Face ID opens it: owed £12.30 (due), two months of statement
  *   appnew        just enrolled: nothing earned yet
  *   appnotamb     the Face ID is not an ambassador's: refused
  *   Add &token to start signed in (as a phone that opened it earlier this week).
@@ -631,27 +631,20 @@
     var at = function (days) { return new Date(now.getTime() - days * 864e5).toISOString(); };
     var statement = fresh
       ? { currency: 'GBP', commissionPercent: 10, minimumPayoutMinor: 1000, earnedMinor: 0, paidMinor: 0,
-          balanceMinor: 0, months: [], games: [], newGroups: [], payouts: [] }
-      : { currency: 'GBP', commissionPercent: 10, minimumPayoutMinor: 1000, earnedMinor: 2230, paidMinor: 1000,
+          balanceMinor: 0, months: [], games: [], payouts: [] }
+      : { currency: 'GBP', commissionPercent: 10, minimumPayoutMinor: 1000, earnedMinor: 2430, paidMinor: 1200,
           balanceMinor: 1230,
           months: [
-            { month: ym(0), games: 3, coveredMinor: 1500, othersPaidMinor: 4300, commissionMinor: 430, newGroups: 4, voucherMinor: 800, earnedMinor: 1230 },
-            { month: ym(1), games: 4, coveredMinor: 2000, othersPaidMinor: 6000, commissionMinor: 600, newGroups: 2, voucherMinor: 400, earnedMinor: 1000 }
+            { month: ym(0), games: 8, coveredMinor: 4100, othersPaidMinor: 12300, commissionMinor: 1230, earnedMinor: 1230 },
+            { month: ym(1), games: 7, coveredMinor: 4000, othersPaidMinor: 12000, commissionMinor: 1200, earnedMinor: 1200 }
           ],
           games: [
             { at: at(1), venue: 'Metropolis Epsom', players: 4, coverMinor: 500, othersPaidMinor: 1500, commissionMinor: 150 },
             { at: at(3), venue: 'The Rising Sun', players: 2, coverMinor: 1000, othersPaidMinor: 1000, commissionMinor: 100 },
             { at: at(6), venue: 'Metropolis Epsom', players: 5, coverMinor: 400, othersPaidMinor: 1800, commissionMinor: 180 }
           ],
-          newGroups: [
-            { at: at(2), venue: 'Metropolis Epsom', paidMinor: 1600, rewardMinor: 200 },
-            { at: at(4), venue: 'The Rising Sun', paidMinor: 3200, rewardMinor: 200 },
-            { at: at(5), venue: 'Metropolis Epsom', paidMinor: 1600, rewardMinor: 200 },
-            { at: at(9), venue: 'Metropolis Epsom', paidMinor: 1600, rewardMinor: 200 }
-          ],
-          payouts: [{ id: 'p1', paidAt: at(12), amountMinor: 1000, method: 'wise', reference: 'Wise 1234' }] };
-    return { ok: true, firstName: 'Jess', lastName: 'Example', termsVersion: '2026-12-13',
-      voucher: { code: 'JESS2', percent: 20, rewardMinor: 200 }, statement: statement };
+          payouts: [{ id: 'p1', paidAt: at(12), amountMinor: 1200, method: 'wise', reference: 'Wise 1234' }] };
+    return { ok: true, firstName: 'Jess', lastName: 'Example', termsVersion: '2026-12-13', statement: statement };
   }
   if (new URLSearchParams(window.location.search).has('token')) {
     try { window.localStorage.setItem('groupdarts-ambassador-token', 'mock-app-token-000000000000000000'); } catch (e) { /* */ }

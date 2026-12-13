@@ -14,7 +14,7 @@
 /* ---------------------------------------------------------------------------
    Ambassadors (25 Nov 2026): invite one by email, see who has enrolled and how many
    games their covered share has been used on, end one.
-   Ambassador app (13 Dec 2026): each one's code for new groups, what they are owed, their
+   Ambassador app (13 Dec 2026): what each one is owed (10% of what their groups pay), their
    statement, and a record of each Wise payment (paid by hand once they are owed GBP 10+).
 
    Signed in with Google, sharing the sessions dashboard's login. Hawktivity accounts only:
@@ -137,8 +137,8 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
       <div class="eyebrow">GroupDarts <span id="envtag" class="envtag" hidden></span></div>
       <h1>Ambassadors</h1>
       <p>An ambassador’s own share of a new game is free, every game, as long as someone else in the group
-        pays the rest by card. They earn 10% of what the rest of the group pays, and £2 for each new group whose
-        first game uses their 20%-off code. They have to be 18 or over and use their own phone’s Face ID.</p>
+        pays the rest by card. They earn 10% of what the rest of the group pays. They have to be 18 or over
+        and use their own phone’s Face ID.</p>
       <div class="top-links"><a class="link" id="back-link" href="../">Sessions</a><a class="link" id="codes-link" href="../codes/">Codes</a></div>
     </div>
 
@@ -310,9 +310,7 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
         facts.appendChild(span);
       }
       if (p.enrolledAt) fact('Joined', day(p.enrolledAt));
-      if (p.voucherCode) fact('Code', p.voucherCode);
       fact('Free games', String(p.covers || 0), '(' + money(p.coveredMinor || 0) + ')');
-      fact('New groups', String(p.newGroups || 0));
       if (p.lastCoverAt) fact('Last', day(p.lastCoverAt));
       if (p.coversToday) fact('Today', String(p.coversToday), p.coversToday === 1 ? 'game' : 'games');
       fact('This month', money(p.monthEarnedMinor || 0));
@@ -407,12 +405,11 @@ ul.people li:first-child { border-top: 1px solid var(--line); }
     if (!st.ok) { panel.textContent = st.error || 'Couldn’t load the statement.'; return; }
     var table = el('table');
     var head = el('tr');
-    ['Month', 'Free games', 'Group paid', '10%', 'New groups', '£2s', 'Earned'].forEach(function (h) { head.appendChild(el('th', h)); });
+    ['Month', 'Free games', 'Group paid', '10%'].forEach(function (h) { head.appendChild(el('th', h)); });
     table.appendChild(head);
     (st.months || []).forEach(function (m) {
       var tr = el('tr');
-      [monthName(m.month), String(m.games), money(m.othersPaidMinor), money(m.commissionMinor),
-       String(m.newGroups), money(m.voucherMinor), money(m.earnedMinor)].forEach(function (v) { tr.appendChild(el('td', v)); });
+      [monthName(m.month), String(m.games), money(m.othersPaidMinor), money(m.commissionMinor)].forEach(function (v) { tr.appendChild(el('td', v)); });
       table.appendChild(tr);
     });
     if ((st.months || []).length) panel.appendChild(table);
