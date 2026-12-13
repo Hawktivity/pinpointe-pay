@@ -527,7 +527,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
   // ---- drawing ----------------------------------------------------------------------------
   var HOW = {
     card: 'Card', card_part_free: 'Card + ambassador', bar: 'Paid at the bar', free_minutes: 'Free minutes for an email',
-    free_signup: 'Free 15 for signing up', code: 'Free code from GroupDarts', function: 'Your booking', other: 'Other'
+    free_signup: 'Free 15 for signing up', code: 'Free code from GroupDarts', gift: 'Gift voucher', function: 'Your booking', other: 'Other'
   };
   // "Card £20, 1 hour" / "Card £12, 30 more min" / "Free minutes for an email, 20 min".
   function payWords(p) {
@@ -535,6 +535,9 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     if (p.how === 'card' || p.how === 'card_part_free' || p.how === 'bar') {
       how += ' ' + money(p.paidMinor);
       if (p.refundedMinor) how += ' (' + money(p.refundedMinor) + ' refunded)';
+    } else if (p.how === 'gift') {
+      // What the buyer paid us for the gift; a refunded gift earns nothing.
+      how += p.paidMinor ? ' ' + money(p.paidMinor) : ' (refunded)';
     }
     var len = lengthWords(p.minutes || 0);
     return how + (len ? ', ' + (p.kind === 'ext' ? len + ' more' : len) : '');
@@ -571,6 +574,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     $('t-takings').textContent = money(t.takingsMinor);
     var bits = [];
     bits.push(money(t.cardMinor) + ' by card');
+    if (t.giftMinor) bits.push(money(t.giftMinor) + ' gift vouchers');
     if (t.functionFeesMinor) bits.push(money(t.functionFeesMinor) + ' bookings');
     $('t-takings-s').textContent = bits.join(' · ');
     var hasShare = t.shareBp != null;
@@ -582,7 +586,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       $('t-share-s').textContent = pct + ' of takings, paid to you monthly.';
       $('share-words').hidden = false;
       $('share-words').textContent = 'Your share is ' + pct + ' of all our darts takings at ' + (v.name || 'your venue') +
-        ': card payments at the board (less any refunds) and the darts price of your bookings. Free play earns nothing, so it adds nothing to either figure.';
+        ': card payments at the board (less any refunds), gift vouchers played here (at what the buyer paid) and the darts price of your bookings. Free play earns nothing, so it adds nothing to either figure.';
     } else {
       $('share-words').hidden = true;
     }
@@ -644,7 +648,7 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
       var day = h('div', { cls: 'day' },
         h('div', { cls: 'day-head' },
           h('span', { cls: 'd', text: dayWords(d.at) }),
-          h('span', { cls: 't', text: [plural(d.list.length, 'session'), players ? plural(players, 'player') : null, paid ? money(paid) + ' card' : null]
+          h('span', { cls: 't', text: [plural(d.list.length, 'session'), players ? plural(players, 'player') : null, paid ? money(paid) + ' paid' : null]
                                         .filter(Boolean).join(' · ') })));
       d.list.forEach(function (s) {
         var start = new Date(s.startedAt);

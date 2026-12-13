@@ -60,6 +60,7 @@
     sess(M, at(0, 13, 15), 18, 3, [pay(at(0, 13, 15), 'new', 'free_minutes', 20, 3)], [1]),
     sess(M, at(-1, 20, 30), 90, 6, [pay(at(-1, 20, 30), 'new', 'card', 90, 6, 3000)], [12, 12, 4, 10]),
     sess(M, at(-1, 19, 2), 45, 3, [pay(at(-1, 19, 2), 'new', 'code', 60, 3)], [2, 3]),
+    sess(M, at(-2, 20, 15), 58, 4, [pay(at(-2, 20, 15), 'new', 'gift', 60, 4, 2000)], [12, 2]),
     sess(M, at(-1, 22, 5), 15, 2, [], [1]),
     sess(M, at(-2, 18, 10), 30, 2, [pay(at(-2, 18, 10), 'new', 'card_part_free', 30, 2, 600)], [9]),
     sess(M, at(-3, 17, 45), 15, 1, [pay(at(-3, 17, 45), 'new', 'free_signup', 15, 1)], [1]),
@@ -91,6 +92,9 @@
     var bks = bookings.filter(function (b) { return b.locationId === v.locationId && Date.parse(b.endsAt) > from; })
       .map(function (b) { var c = Object.assign({}, b); c.sessions = sessions.filter(function (s) { return s.eventId === b.id; }).length; return c; });
     var card = list.reduce(function (a, s) { return a + s.paidMinor; }, 0);
+    var gift = list.reduce(function (a, s) {
+      return a + s.payments.filter(function (p) { return p.how === 'gift'; }).reduce(function (x, p) { return x + p.paidMinor; }, 0);
+    }, 0);
     var fees = bookings.filter(function (b) {
       var t = Date.parse(b.startsAt); return b.locationId === v.locationId && b.darts && t >= from && t < Math.min(to, Date.now());
     }).reduce(function (a, b) { return a + (b.priceMinor || 0); }, 0);
@@ -103,7 +107,7 @@
       totals: {
         sessions: list.length, paidSessions: count(['paid']), freeSessions: count(['free', 'unpaid']), functionSessions: count(['function']),
         players: list.reduce(function (a, s) { return a + s.players; }, 0),
-        cardMinor: card, functionFeesMinor: fees, takingsMinor: card + fees, shareBp: v.shareBp,
+        cardMinor: card - gift, giftMinor: gift, functionFeesMinor: fees, takingsMinor: card + fees, shareBp: v.shareBp,
         shareMinor: v.shareBp == null ? null : Math.round((card + fees) * v.shareBp / 10000)
       }
     }, error: null };
