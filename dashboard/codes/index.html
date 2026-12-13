@@ -636,7 +636,11 @@ footer { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
     var v = venues().filter(function (x) { return x.locationId === id; })[0];
     return v ? v.name : 'Venue ' + String(id).slice(0, 8);
   }
-  function codes() { return (state.data && state.data.codes) || []; }
+  // Ambassadors' codes (kind 'ambassador', 13 Dec 2026) live on the Ambassadors page with their
+  // statements: their £2s are paid with the ambassador's commission, never as staff money.
+  function codes() {
+    return ((state.data && state.data.codes) || []).filter(function (c) { return c.kind !== 'ambassador'; });
+  }
 
   function fetchCodes() {
     if (state.busy) return Promise.resolve();

@@ -6,6 +6,11 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#14141a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ambassador">
+<link rel="manifest" href="ambassador.webmanifest">
 <title>Ambassadors</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +23,10 @@
    dashboard. The link reaching their inbox is the proof the address is theirs; here they
    give their name and date of birth (18 and over), accept the terms, and save a passkey --
    Face ID or a fingerprint -- which is how the pay page knows it is them at the board.
+
+   ambassador.html (no invite)  the ambassador's app (13 Dec 2026, Team Board w1_13c), opened
+   with that same passkey: how to play free, their code for new groups, and a monthly
+   statement of what they are owed. Add it to the home screen and it opens like an app.
 
    Same palette and type as free.html and the other guest pages. Single dark theme.
 --------------------------------------------------------------------------- */
@@ -85,6 +94,26 @@ details.terms ol { color: var(--dim); font-size: .9rem; padding-left: 1.2rem; ma
 details.terms li { margin: 0 0 .5rem; }
 .privacy { color: var(--dimmer); font-size: .8rem; margin: 2rem 0 0; }
 .hidden { display: none !important; }
+/* ---- the app ---- */
+.card { background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; padding: 1rem 1rem 1.1rem; margin: 0 0 1rem; }
+.card h2 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; font-size: 1.35rem; margin: 0 0 .5rem; }
+.card p { margin: 0 0 .6rem; color: var(--dim); font-size: .95rem; }
+.card p b { color: var(--paper); }
+.big { font-family: var(--display); font-size: 2.6rem; line-height: 1.05; letter-spacing: .04em; color: var(--paper); margin: .2rem 0 .5rem; }
+.code { font-family: var(--display); font-size: 2.6rem; letter-spacing: .12em; color: var(--paper); background: var(--ink-3);
+  border: 1px dashed var(--brick-lit); border-radius: 12px; text-align: center; padding: .5rem; margin: .4rem 0 .8rem; user-select: all; }
+.card .steps { margin-bottom: .6rem; }
+.card button.second { margin-top: .4rem; }
+.month { border-top: 1px solid var(--line); padding: .7rem 0 .2rem; }
+.month:first-of-type { border-top: 0; padding-top: 0; }
+.month-head { display: flex; justify-content: space-between; font-weight: 700; }
+.month-line { display: flex; justify-content: space-between; color: var(--dim); font-size: .9rem; margin: .25rem 0 0; gap: 1rem; }
+.month-line span:last-child { white-space: nowrap; }
+details.lines summary { cursor: pointer; color: var(--dim); font-size: .9rem; padding: .5rem 0 .2rem; }
+details.lines ul { list-style: none; padding: 0; margin: 0; }
+details.lines li { display: flex; justify-content: space-between; gap: 1rem; color: var(--dim); font-size: .85rem; padding: .3rem 0; border-top: 1px solid var(--line); }
+details.lines li span:last-child { white-space: nowrap; color: var(--paper); }
+.owed-due { color: var(--go); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -112,23 +141,32 @@ details.terms li { margin: 0 0 .5rem; }
       <label class="field-label" for="dateOfBirth">Date of birth</label>
       <input id="dateOfBirth" type="text" inputmode="numeric" autocomplete="bday" placeholder="DD/MM/YYYY" maxlength="10" required>
 
-      <!-- DRAFT wording (25 Nov 2026), for Richard to approve before any ambassador sees it.
-           TERMS_VERSION in supabase/functions/ambassador/index.ts names this text. -->
+      <!-- DRAFT wording (13 Dec 2026, replacing the 24 Nov draft), for Richard to approve before
+           any ambassador sees it. TERMS_VERSION in supabase/functions/ambassador/index.ts names
+           this text: change both together. -->
       <details class="terms" id="terms">
         <summary>Ambassador terms</summary>
         <ol>
           <li>You must be 18 or over, and invited by GroupDarts.</li>
-          <li>Once a day (UK time), your own share of a new game is covered, up to &pound;5, when at least one
-            other person in your group pays the rest by card. It doesn&rsquo;t cover extra time, joining a game
-            that&rsquo;s already running, the free 15 or vouchers.</li>
-          <li>The covered share is just for you. Use your own phone and your own Face ID or fingerprint, and
+          <li>Your own share of a new game is free, every time you play, as long as at least one other person in
+            your group plays and pays the rest by card. One free share per game. It doesn&rsquo;t cover extra
+            time, joining a game that&rsquo;s already running, or games paid with a voucher.</li>
+          <li>You earn 10% of what the rest of your group pays by card for each game where your share was free,
+            after any refunds.</li>
+          <li>You get a code for new groups: 20% off their first paid game, once per person. You earn &pound;2 for
+            each group that uses it and pays.</li>
+          <li>We pay what you&rsquo;ve earned by bank transfer at the start of each month, once you&rsquo;re owed
+            &pound;10 or more; less than that carries over to the next month. Your statement is in your
+            ambassador app. You&rsquo;re responsible for any tax on what you earn.</li>
+          <li>The free share is just for you. Use your own phone and your own Face ID or fingerprint, and
             don&rsquo;t let anyone else use them for it.</li>
           <li>When you post about GroupDarts, say you&rsquo;re an ambassador (for example with #ad).
             Don&rsquo;t promote it to under-18s, and don&rsquo;t tie it to drinking offers.</li>
           <li>We can change or end the programme, or your place on it, at any time, and we will if it&rsquo;s
             misused. You can stop at any time by replying to any of our emails.</li>
-          <li>We keep your name, email, date of birth, your passkey (never your face or fingerprint) and a record
-            of the games you covered, to run the programme. Ask us to delete them any time.</li>
+          <li>We keep your name, email, date of birth, your passkey (never your face or fingerprint), a record
+            of your free games, the groups that used your code and what we&rsquo;ve paid you, to run the
+            programme. Ask us to delete them any time.</li>
         </ol>
       </details>
       <label class="tick" for="acceptTerms">
@@ -156,14 +194,63 @@ details.terms li { margin: 0 0 .5rem; }
     <p class="done-mark">&check;</p>
     <h1 id="done-title">You&rsquo;re an ambassador</h1>
     <p class="lede" id="done-text"></p>
-    <p class="lede"><b>At the board:</b></p>
-    <ol class="steps">
-      <li>Add your players and choose how long to play.</li>
-      <li>Scan the QR code with this phone.</li>
-      <li>Before your friends pay, tap <b>Ambassador? Cover my share</b> and use Face ID.</li>
-      <li>Your friends scan the same code and pay the rest.</li>
-    </ol>
-    <p class="lede">Once a day, up to &pound;5, for a new game with at least one other person paying.</p>
+    <p class="lede">Your ambassador app has your code for new groups and what you&rsquo;ve earned.
+      Open it now, then add it to your home screen.</p>
+    <button class="go" id="open-app" type="button">Open my ambassador app</button>
+  </section>
+
+  <!-- ===== the app: Face ID in ===== -->
+  <section id="signin" class="hidden">
+    <h1>Ambassador</h1>
+    <p class="lede">Your free games, your code for new groups, and what you&rsquo;ve earned.</p>
+    <button class="go" id="signin-go" type="button">Open with Face ID</button>
+    <p class="error hidden" id="signin-error"></p>
+    <p class="privacy">GroupDarts ambassadors are invited by us. If you have an invite, open the link in the email
+      we sent you first.</p>
+  </section>
+
+  <!-- ===== the app ===== -->
+  <section id="home" class="hidden">
+    <h1 id="home-title">Hi</h1>
+
+    <div class="card">
+      <h2>Play free</h2>
+      <ol class="steps">
+        <li>At the board, add your players and choose how long to play.</li>
+        <li>Scan the board&rsquo;s QR code with this phone.</li>
+        <li>Before your friends pay, tap <b>Ambassador? Play free</b> and use Face ID.</li>
+        <li>Your friends scan the same code and pay the rest.</li>
+      </ol>
+      <p>Your share is free every game, as long as someone else in your group pays. You earn <b>10%</b> of
+        what they pay.</p>
+    </div>
+
+    <div class="card" id="code-card">
+      <h2>Your code for new groups</h2>
+      <div class="code" id="code"></div>
+      <p>A new group types it on the board under <b>GOT A CODE?</b> and gets <b>20% off</b> their first game.
+        You get <b>&pound;2</b> for each group that uses it.</p>
+      <button class="second" id="share-code" type="button">Share my code</button>
+      <p class="error hidden" id="share-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>You&rsquo;re owed</h2>
+      <div class="big" id="owed"></div>
+      <p id="owed-note"></p>
+    </div>
+
+    <div class="card">
+      <h2>Statement</h2>
+      <div id="months"></div>
+      <details class="lines hidden" id="games-box"><summary>Your free games</summary><ul id="games"></ul></details>
+      <details class="lines hidden" id="groups-box"><summary>New groups on your code</summary><ul id="groups"></ul></details>
+      <details class="lines hidden" id="payouts-box"><summary>Paid to you</summary><ul id="payouts"></ul></details>
+    </div>
+
+    <p class="note" id="install-note">Add this page to your home screen to open it like an app: in Safari tap
+      <b>Share</b> then <b>Add to Home Screen</b>; in Chrome tap <b>&#8942;</b> then <b>Add to Home screen</b>.</p>
+    <button class="quiet" id="signout" type="button">Sign out on this phone</button>
   </section>
 
   <p class="privacy">We use your details only to run the ambassador programme. We never sell them, and you can
@@ -186,7 +273,7 @@ details.terms li { margin: 0 0 .5rem; }
   var busy = false;
 
   function el(id) { return document.getElementById(id); }
-  var SECTIONS = ['loading', 'problem', 'details', 'faceid', 'done'];
+  var SECTIONS = ['loading', 'problem', 'details', 'faceid', 'done', 'signin', 'home'];
   function show(id) {
     SECTIONS.forEach(function (s) { el(s).classList.toggle('hidden', s !== id); });
     window.scrollTo(0, 0);
@@ -241,7 +328,7 @@ details.terms li { margin: 0 0 .5rem; }
   // ---- 1. the invite ------------------------------------------------------------
   function start() {
     if (!invite) {
-      problem('Ambassadors', 'GroupDarts ambassadors are invited by us. If you have an invite, open the link in the email we sent you.');
+      startApp();
       return;
     }
     Promise.all([post({ action: 'invite' }), window.HawkPasskey.usable()]).then(function (both) {
@@ -381,6 +468,226 @@ details.terms li { margin: 0 0 .5rem; }
   el('faceid-back').addEventListener('click', function () {
     el('create').classList.remove('hidden');
     show('details');
+  });
+
+  el('open-app').addEventListener('click', function () {
+    // The app is this page without the invite: the invite link is spent now.
+    var next = new URL(window.location.href);
+    next.searchParams.delete('i');
+    window.history.replaceState(null, '', next.toString());
+    invite = '';
+    startApp();
+  });
+
+  // ---- 4. the app ----------------------------------------------------------------
+  // Face ID opens it; the token that comes back (kept on this phone for a week) reads the
+  // statement again without asking. It covers nothing: free play always takes Face ID on the
+  // pay page.
+  var TOKEN_KEY = 'groupdarts-ambassador-token';
+  var appOptions = null;
+
+  function savedToken() {
+    try { return window.localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function saveToken(token) {
+    try {
+      if (token) window.localStorage.setItem(TOKEN_KEY, token);
+      else window.localStorage.removeItem(TOKEN_KEY);
+    } catch (e) { /* private browsing: Face ID each time */ }
+  }
+
+  function startApp() {
+    var token = savedToken();
+    if (token) {
+      show('loading');
+      post({ action: 'app_data', token: token }).then(function (data) {
+        if (data.ok) { showApp(data); return; }
+        saveToken('');
+        showSignin();
+      }).catch(function () {
+        problem('We can’t reach GroupDarts', 'Check this phone has signal and try again.');
+      });
+      return;
+    }
+    showSignin();
+  }
+
+  function showSignin() {
+    clearError('signin-error');
+    el('signin-go').disabled = true;
+    show('signin');
+    window.HawkPasskey.usable().then(function (usable) {
+      if (!usable) {
+        problem('Use your phone', 'Open this on the phone you set up as an ambassador. It needs Face ID, a fingerprint or a screen lock.');
+        return null;
+      }
+      return fetchAppOptions();
+    });
+  }
+
+  // Fetched before the tap: Safari shows a passkey prompt only in direct response to one.
+  function fetchAppOptions() {
+    appOptions = null;
+    return post({ action: 'app_options' }).then(function (data) {
+      if (!data.ok) { error('signin-error', data.message || 'Something went wrong. Try again.'); return; }
+      appOptions = data;
+      el('signin-go').disabled = false;
+    }).catch(function () {
+      error('signin-error', 'We can’t reach GroupDarts. Check this phone has signal and try again.');
+    });
+  }
+
+  el('signin-go').addEventListener('click', function () {
+    if (busy || !appOptions) return;
+    busy = true;
+    el('signin-go').disabled = true;
+    clearError('signin-error');
+    var ready = appOptions;
+    window.HawkPasskey.get(ready.options).then(function (credential) {
+      return post({ action: 'app', challengeId: ready.challengeId, credential: credential });
+    }).then(function (data) {
+      busy = false;
+      if (data.ok) {
+        saveToken(data.token);
+        showApp(data);
+        return;
+      }
+      error('signin-error', data.reason === 'not_ambassador'
+        ? 'That Face ID isn’t an ambassador’s. Use the phone you set up from your invite.'
+        : (data.message || 'Something went wrong. Try again.'));
+      fetchAppOptions();
+    }).catch(function (e) {
+      busy = false;
+      if (!(e && e.name === 'NotAllowedError')) error('signin-error', 'Face ID didn’t work. Try again.');
+      fetchAppOptions();
+    });
+  });
+
+  function money(minor) {
+    var pounds = (minor || 0) / 100;
+    return '£' + pounds.toFixed(2);
+  }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+    'October', 'November', 'December'];
+  function monthName(ym) {
+    var parts = String(ym || '').split('-');
+    return (MONTHS[+parts[1] - 1] || '') + ' ' + (parts[0] || '');
+  }
+  function shortDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+    } catch (e) { return ''; }
+  }
+  function node(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function line(left, right) {
+    var row = node('div', 'month-line');
+    row.appendChild(node('span', '', left));
+    row.appendChild(node('span', '', right));
+    return row;
+  }
+  function item(left, right) {
+    var li = node('li');
+    li.appendChild(node('span', '', left));
+    li.appendChild(node('span', '', right));
+    return li;
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+  var shareText = '';
+  function showApp(data) {
+    el('home-title').textContent = 'Hi ' + (data.firstName || 'there');
+    document.title = 'Ambassador';
+
+    var voucher = data.voucher;
+    el('code-card').classList.toggle('hidden', !voucher || !voucher.code);
+    if (voucher && voucher.code) {
+      el('code').textContent = voucher.code;
+      shareText = 'Try GroupDarts! Type ' + voucher.code + ' on the board under GOT A CODE? for '
+        + (voucher.percent || 20) + '% off your first game.';
+    }
+
+    var st = data.statement || {};
+    var balance = st.balanceMinor || 0;
+    var minimum = st.minimumPayoutMinor || 1000;
+    el('owed').textContent = money(balance);
+    el('owed-note').textContent = balance >= minimum
+      ? 'We’ll pay this by bank transfer at the start of next month. If we don’t have your bank details yet, we’ll email you for them.'
+      : 'We pay by bank transfer at the start of each month once you’re owed ' + money(minimum)
+        + ' or more. Less than that carries over.';
+    el('owed-note').classList.toggle('owed-due', balance >= minimum);
+
+    var months = el('months');
+    months.textContent = '';
+    (st.months || []).forEach(function (m) {
+      var box = node('div', 'month');
+      var head = node('div', 'month-head');
+      head.appendChild(node('span', '', monthName(m.month)));
+      head.appendChild(node('span', '', money(m.earnedMinor)));
+      box.appendChild(head);
+      if (m.games) {
+        box.appendChild(line(plural(m.games, 'free game', 'free games') + ': your groups paid ' + money(m.othersPaidMinor),
+          '10% · ' + money(m.commissionMinor)));
+      }
+      if (m.newGroups) {
+        box.appendChild(line(plural(m.newGroups, 'new group', 'new groups') + ' on your code', money(m.voucherMinor)));
+      }
+      months.appendChild(box);
+    });
+    if (!(st.months || []).length) {
+      months.appendChild(node('p', '', 'Nothing yet. Play with friends, or give a new group your code.'));
+    }
+    if (st.paidMinor) {
+      months.appendChild(line('Paid to you so far', '− ' + money(st.paidMinor)));
+    }
+
+    fillList('games', 'games-box', st.games, function (g) {
+      return item(shortDate(g.at) + ' · ' + (g.venue || '') + ' · ' + g.players + ' players · they paid ' + money(g.othersPaidMinor),
+        money(g.commissionMinor));
+    });
+    fillList('groups', 'groups-box', st.newGroups, function (g) {
+      return item(shortDate(g.at) + ' · ' + (g.venue || ''), money(g.rewardMinor));
+    });
+    fillList('payouts', 'payouts-box', st.payouts, function (p) {
+      return item(shortDate(p.paidAt) + ' · bank transfer', money(p.amountMinor));
+    });
+
+    var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+    el('install-note').classList.toggle('hidden', !!standalone);
+    show('home');
+  }
+
+  function fillList(listId, boxId, rows, render) {
+    var list = el(listId);
+    list.textContent = '';
+    (rows || []).forEach(function (row) { list.appendChild(render(row)); });
+    el(boxId).classList.toggle('hidden', !(rows || []).length);
+  }
+
+  el('share-code').addEventListener('click', function () {
+    clearError('share-note');
+    if (navigator.share) {
+      navigator.share({ text: shareText }).catch(function () { /* closed */ });
+      return;
+    }
+    var done = function () { error('share-note', 'Copied. Paste it into a message.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shareText).then(done, function () { error('share-note', shareText); });
+    } else {
+      error('share-note', shareText);
+    }
+  });
+
+  el('signout').addEventListener('click', function () {
+    var token = savedToken();
+    saveToken('');
+    if (token) post({ action: 'app_signout', token: token }).catch(function () { /* gone anyway */ });
+    showSignin();
   });
 
   start();

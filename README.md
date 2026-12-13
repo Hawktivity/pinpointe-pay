@@ -127,7 +127,8 @@ signature first, figures second.
 | `dashboard/mock.js` | made-up sessions for walking the dashboard on a laptop (`/dashboard/?mock`) |
 | `dashboard/prices/index.html` | each venue's darts prices, and changing them, for Hawktivity Google accounts |
 | `dashboard/prices/mock.js` | made-up venues and prices for walking the price page on a laptop (`/dashboard/prices/?mock`, `&as=outsider`, `&fail=1`) |
-| `ambassador.html` | an invited ambassador sets up their phone: name, date of birth, terms, passkey (`ambassador.html?mock&i=x`, `&case=invitephone`, `inviteexisting`, `inviteexpired`) |
+| `ambassador.html` | an invited ambassador sets up their phone: name, date of birth, terms, passkey (`ambassador.html?mock&i=x`, `&case=invitephone`, `inviteexisting`, `inviteexpired`). Without `&i`, the ambassador's app: Face ID in, their code for new groups, what they're owed and their statement (`ambassador.html?mock`, `&token` to start signed in, `&case=appnew`, `appnotamb`) |
+| `ambassador.webmanifest` | lets an ambassador add the app to their home screen |
 | `passkey.js` | passkey (Face ID) helpers shared by `index.html` and `ambassador.html` |
 | `dashboard/ambassadors/index.html` | invite, follow and end ambassadors, for Hawktivity Google accounts |
 | `dashboard/codes/index.html` | staff, leaflet and package codes, and what is owed for them each month, for dashboard viewers |

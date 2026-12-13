@@ -1,0 +1,9 @@
+{
+  "name": "GroupDarts Ambassador",
+  "short_name": "Ambassador",
+  "start_url": "ambassador.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14141a",
+  "theme_color": "#14141a"
+}
