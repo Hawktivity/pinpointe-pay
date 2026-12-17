@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#14141a">
 <title>A gift for you · GroupDarts</title>
-<meta name="description" content="Someone has given you a game of darts. Open your gift to see the card and your code.">
+<meta name="description" content="Someone has sent you a night out: daft games on a darts board for you and your mates. No skill needed. Open your gift to see the card and your code.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
@@ -266,7 +266,8 @@ p { margin: 0 0 .8rem; }
     $('o-h').textContent = b.used ? 'This gift has been played' : (b.toName ? 'For ' + b.toName : 'A gift for you');
     $('o-sub').textContent = b.used
       ? 'Its code has been used at the board' + (b.venue ? ' at ' + b.venue : '') + '.'
-      : (b.fromName ? 'From ' + b.fromName + '. ' : '') + minutes + ' minutes of darts for you and your friends.';
+      : (b.fromName ? 'From ' + b.fromName + '. ' : '') + (minutes === 30 ? 'Half an hour' : minutes === 60 ? 'An hour' : minutes + ' minutes') +
+        ' of daft games for you and your mates' + (b.venue ? ' at ' + b.venue : '') + '. No skill needed.';
     $('code').textContent = b.code || '';
     $('how-text').innerHTML = '';
     $('how-text').append('At the board, tap ', Object.assign(document.createElement('b'), { textContent: 'GOT A CODE?' }),
