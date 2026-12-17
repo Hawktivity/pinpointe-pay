@@ -18,6 +18,8 @@
  *                                        save() shares it on a phone, else downloads it
  *
  *   data = { design, minutes, toName, fromName, venue, message, code, stamp }
+ *   The words (17 Dec 2026): the design's headline, "An hour of daft games for you and your
+ *   mates at <venue>." and "No skill needed. Honestly." (dropped first when space is tight).
  *   code null draws a dimmed placeholder (the preview); stamp ('PLAYED') draws across it.
  * -------------------------------------------------------------------------- */
 (function () {
@@ -390,7 +392,7 @@
     var rand = rng(907);
     for (var c = 0; c < 90; c++) {
       var x = rand() * W, y = rand() * H;
-      var clear = x > 80 && x < 520 && y > 205 && y < H - 40;
+      var clear = x > 56 && x < 544 && y > 205 && y < H - 40;
       if (clear) continue;
       ctx.save();
       ctx.translate(x, y);
@@ -459,21 +461,61 @@
 
   // ---- the words ---------------------------------------------------------------------------
 
-  // Two headers: roomy, and a compact one used when a long message needs the space. Everything
-  // is measured first, then drawn, so nothing can run into the code at the bottom.
-  var HEADS = {
-    roomy:   { eyebrow: 210, bigTop: 250, bigMax: 96, ofY: 372, ofSize: 40, ofSpace: 6, y: 404, whoMax: 27 },
-    compact: { eyebrow: 208, bigTop: 226, bigMax: 72, ofY: 316, ofSize: 30, ofSpace: 5, y: 340, whoMax: 24 }
+  // Richard's headlines (17 Dec 2026), one per design, broken where the joke breaks. Each line
+  // is sized to its own width, so a short punchline line can stand bigger than the set-up.
+  var HEADLINES = {
+    christmas: ['BETTER THAN', 'SOCKS'],
+    birthday: ['OLDER.', 'NOT BETTER AT DARTS.'],
+    plain: ['RUBBISH AT DARTS?', 'PERFECT.']
   };
+  // The same, as said aloud (alt text and screen readers).
+  var SAY = { christmas: 'Better than socks.', birthday: 'Older. Not better at darts.', plain: 'Rubbish at darts? Perfect.' };
+
+  // Layouts from roomiest to tightest. The first that lets the message sit at a readable size
+  // wins; "No skill needed. Honestly." is the first thing to go. Everything is measured first,
+  // then drawn, so nothing can run into the code at the bottom.
+  var HEADS = [
+    { bigMax: 86, subMax: 22, skill: true },
+    { bigMax: 86, subMax: 22, skill: false },
+    { bigMax: 78, subMax: 20, skill: false },
+    { bigMax: 62, subMax: 19, skill: false }
+  ];
+  var EYEBROW_Y = 210, BIG_TOP = 238, BIG_LH = 0.96, SKILL_SIZE = 17;
   var CODE_TOP = H - 210, MAX_W = 470;
+
+  function lengthWords(minutes) {
+    return minutes === 60 ? 'An hour' : minutes === 30 ? 'Half an hour' : minutes + ' minutes';
+  }
+
+  // "An hour of daft games for you and your mates at The Rising Sun." /
+  // "For Alex and mates: an hour of daft games at The Rising Sun."
+  function subLine(d) {
+    var minutes = Number(d.minutes) > 0 ? Math.round(Number(d.minutes)) : 60;
+    var length = lengthWords(minutes);
+    var to = clean(d.toName, 40), venue = clean(d.venue, 80);
+    var at = venue ? ' at ' + venue : '';
+    return to
+      ? 'For ' + to + ' and mates: ' + length.charAt(0).toLowerCase() + length.slice(1) + ' of daft games' + at + '.'
+      : length + ' of daft games for you and your mates' + at + '.';
+  }
+  var NO_SKILL = 'No skill needed. Honestly.';
+
+  function designOf(d) { return DESIGNS.indexOf(d && d.design) >= 0 ? d.design : 'plain'; }
 
   function layout(ctx, d, head) {
     var L = { head: head };
-    L.who = fit(ctx, d.toName ? 'For ' + clean(d.toName, 40) + ' and friends' : 'For you and your friends',
-      { family: BODY, weight: 600, max: head.whoMax, min: 18, maxW: MAX_W, maxH: 70, maxLines: 2, lineHeight: 1.2 });
-    L.at = fit(ctx, 'at ' + (clean(d.venue, 80) || 'your pub'),
-      { family: BODY, weight: 500, max: 21, min: 15, maxW: MAX_W, maxH: 54, maxLines: 2, lineHeight: 1.25 });
-    var y = head.y + L.who.lines.length * L.who.size * L.who.lh + 2 + L.at.lines.length * L.at.size * L.at.lh;
+    var y = BIG_TOP;
+    L.big = HEADLINES[designOf(d)].map(function (line) {
+      var b = fit(ctx, line, { family: DISPLAY, weight: 400, max: head.bigMax, min: 34, maxW: MAX_W, maxH: 999, maxLines: 1, lineHeight: BIG_LH });
+      b.top = y;
+      y += b.size * BIG_LH;
+      return b;
+    });
+    y += 10;
+    L.subTop = y;
+    L.sub = fit(ctx, subLine(d), { family: BODY, weight: 600, max: head.subMax, min: 15, maxW: MAX_W, maxH: head.subMax * 1.3 * 3, maxLines: 3, lineHeight: 1.3 });
+    y += L.sub.lines.length * L.sub.size * L.sub.lh;
+    if (head.skill) { L.skillY = y + 6; y += 6 + SKILL_SIZE * 1.3; }
     L.top = y + 14;
     L.avail = CODE_TOP - 18 - L.top;
     L.message = cleanMessage(d.message);
@@ -484,29 +526,39 @@
     return L;
   }
 
+  function roomy(L) {
+    if (L.block) return !L.block.cut && L.block.size >= 19;
+    return L.avail >= (L.from ? 24 + L.fromH : 30);
+  }
+
   function words(ctx, d, th) {
     var cx = W / 2;
-    var L = layout(ctx, d, HEADS.roomy);
-    if (L.block && (L.block.cut || L.block.size < 19)) L = layout(ctx, d, HEADS.compact);
+    var L;
+    for (var i = 0; i < HEADS.length; i++) {
+      L = layout(ctx, d, HEADS[i]);
+      if (roomy(L)) break;
+    }
     var head = L.head;
 
     ctx.fillStyle = th.accent;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     font(ctx, 700, 17, BODY);
-    spacedText(ctx, 'A GIFT FOR YOU', cx, head.eyebrow, 5);
+    spacedText(ctx, 'A GIFT FOR YOU', cx, EYEBROW_Y, 5);
 
-    var minutes = Number(d.minutes) > 0 ? Math.round(Number(d.minutes)) : 60;
+    // the headline: the set-up in the card's ink, the punchline in its accent
+    L.big.forEach(function (b, n) {
+      ctx.fillStyle = n === L.big.length - 1 ? th.accent : th.text;
+      drawLines(ctx, b, cx, b.top, { family: DISPLAY, weight: 400 });
+    });
+
     ctx.fillStyle = th.text;
-    var big = fit(ctx, minutes + ' MINUTES', { family: DISPLAY, weight: 400, max: head.bigMax, min: 50, maxW: MAX_W, maxH: 120, maxLines: 1, lineHeight: 1 });
-    drawLines(ctx, big, cx, head.bigTop, { family: DISPLAY, weight: 400 });
-    font(ctx, 400, head.ofSize, DISPLAY);
-    spacedText(ctx, 'OF DARTS', cx, head.ofY, head.ofSpace);
-
-    var y = head.y;
-    y += drawLines(ctx, L.who, cx, y, { family: BODY, weight: 600 });
-    ctx.fillStyle = th.dim;
-    drawLines(ctx, L.at, cx, y + 2, { family: BODY, weight: 500 });
+    drawLines(ctx, L.sub, cx, L.subTop, { family: BODY, weight: 600 });
+    if (head.skill) {
+      ctx.fillStyle = th.dim;
+      font(ctx, 500, SKILL_SIZE, BODY, true);
+      ctx.fillText(NO_SKILL, cx, L.skillY + SKILL_SIZE * 1.3 / 2);
+    }
 
     bottom(ctx, d, th, CODE_TOP);
 
@@ -597,7 +649,7 @@
 
   function paint(ctx, data) {
     var d = data || {};
-    var design = DESIGNS.indexOf(d.design) >= 0 ? d.design : 'plain';
+    var design = designOf(d);
     var th = THEMES[design];
     ctx.save();
     roundRect(ctx, 0, 0, W, H, 30);
@@ -653,14 +705,13 @@
 
   function describe(data) {
     var d = data || {};
-    var parts = ['Gift card: ' + (Number(d.minutes) || 60) + ' minutes of darts ' +
-      (d.toName ? 'for ' + clean(d.toName, 40) + ' and friends' : 'for you and your friends') + (d.venue ? ', at ' + d.venue : '')];
+    var parts = ['Gift card: ' + SAY[designOf(d)], subLine(d), NO_SKILL];
     var m = cleanMessage(d.message);
     if (m) parts.push('Message: “' + m.replace(/\s*\n+\s*/g, ' ') + '”');
-    if (d.fromName) parts.push('From ' + clean(d.fromName, 40));
-    if (d.code) parts.push('Code ' + clean(d.code, 40));
-    if (d.stamp) parts.push(String(d.stamp));
-    return parts.join('. ') + '.';
+    if (d.fromName) parts.push('From ' + clean(d.fromName, 40) + '.');
+    if (d.code) parts.push('Code ' + clean(d.code, 40) + '.');
+    if (d.stamp) parts.push(String(d.stamp) + '.');
+    return parts.join(' ');
   }
 
   var readyPromise = null;
@@ -700,7 +751,7 @@
         var can = false;
         try { can = navigator.canShare({ files: [file] }); } catch (e) { can = false; }
         if (can) {
-          return navigator.share({ files: [file], title: 'A gift: a game of darts' })
+          return navigator.share({ files: [file], title: 'A gift: daft games at the pub' })
             .then(function () { return 'shared'; }, function (e) { return e && e.name === 'AbortError' ? 'cancelled' : download(b); });
         }
       }

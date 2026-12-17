@@ -59,6 +59,25 @@
         });
         return { data: { ok: true, rows: rows, venues: [] }, error: null };
       }
+      if (name === 'dashboard_gift_campaigns') {
+        // Made-up gift campaigns: two weeks of rows (Mondays) and the last 7 days.
+        function monday(w) { var d = new Date(); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) - 7 * w); return d.toISOString().slice(0, 10); }
+        function r(campaign, loc, visits, sold, refunded, isTest) {
+          return { campaign: campaign, locationId: loc, visits: visits, sold: sold, takingsMinor: sold * 2000, refunded: refunded || 0, isTest: !!isTest };
+        }
+        var last7 = [r('fb', '', 212, 0), r('fb', 'mock-rs', 0, 5, 1), r('fb', 'mock-oa', 0, 2), r('ig', '', 96, 0), r('ig', 'mock-rs', 0, 2),
+                     r('poster-rs', 'mock-rs', 41, 3), r('mailer', '', 130, 0), r('mailer', 'mock-oa', 0, 4), r('nub', '', 18, 0),
+                     r('(none)', '', 75, 0), r('(none)', 'mock-rs', 0, 3), r('meta-xmas-week', '', 9, 0), r('fb', 'mock-rs', 3, 1, 0, true)];
+        var rows = [];
+        [0, 1].forEach(function (w) {
+          last7.forEach(function (x) {
+            var k = w ? 0.5 : 1;
+            rows.push({ week: monday(w), campaign: x.campaign, locationId: x.locationId, visits: Math.round(x.visits * k), sold: Math.round(x.sold * k),
+                        takingsMinor: Math.round(x.sold * k) * 2000, refunded: w ? 0 : x.refunded, isTest: x.isTest });
+          });
+        });
+        return { data: { ok: true, rows: rows, last7: last7, visitsSince: monday(1) }, error: null };
+      }
       if (name === 'dashboard_campaign_save') {
         var c = args.p_id ? campaigns.filter(function (x) { return x.id === args.p_id; })[0] : null;
         if (!c) { n++; c = { id: 'mock-camp-' + n }; campaigns.push(c); }
