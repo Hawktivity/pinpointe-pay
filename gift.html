@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#14141a">
-<title>Give a game of darts · GroupDarts</title>
-<meta name="description" content="Give someone a game of darts at their local: a card to print or send, or we email it to them when you choose.">
+<title>Give a night out · GroupDarts</title>
+<meta name="description" content="Give a night out: daft games on a darts board for their whole group, at the pub you pick. Rubbish at darts? Perfect. A card to print or send, or we email it to them when you choose.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
@@ -160,8 +160,8 @@ legend.field { padding: 0; }
   <!-- Choosing -->
   <main id="choose" class="hidden">
     <div class="intro">
-      <h1>Give a game</h1>
-      <p class="muted">A game of darts for their whole group, at the pub you pick. They get a code to type on the board. We can email it to them when you choose, or you give them the card yourself.</p>
+      <h1>Give a night out</h1>
+      <p class="muted">Daft games on a darts board for their whole group, at the pub you pick. Rubbish at darts? Perfect. We can email it to them when you choose, or you give them the card yourself.</p>
     </div>
 
     <form id="form" novalidate>
@@ -669,7 +669,7 @@ legend.field { padding: 0; }
       : o.emailed
         ? 'We’ve emailed the code to you at ' + o.emailHint + ' too, with a link back to this card.'
         : 'The code is on its way to your email too.';
-    document.title = 'A gift: ' + o.minutes + ' minutes of darts';
+    document.title = 'A gift: ' + (Number(o.minutes) === 30 ? 'half an hour' : 'an hour') + ' of daft games';
     show('done');
 
     await Card.ready();
