@@ -74,6 +74,11 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
 .done-mark { font-size: 3rem; color: var(--go); margin: 0 0 .3rem; }
 .privacy { color: var(--dimmer); font-size: .8rem; margin: 2rem 0 0; }
 .hidden { display: none !important; }
+/* Give a night out (17 Dec 2026): a gift voucher for this pub, adults only. */
+.gift { background: var(--ink-2); border: 1px solid var(--line); border-left: 3px solid #d9a441; border-radius: 12px; padding: 1rem 1.1rem; margin: 1.5rem 0 0; }
+.gift h2 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; font-size: 1.3rem; line-height: 1.1; margin: 0 0 .4rem; }
+.gift p { color: var(--dim); font-size: .93rem; margin: 0 0 .9rem; }
+.gift a.go { display: block; text-align: center; text-decoration: none; font: 700 1.05rem var(--body); color: #1a1206; background: #d9a441; border-radius: 999px; padding: .9rem; }
 </style>
 </head>
 <body>
@@ -119,6 +124,14 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
     <h1 id="done-title"></h1>
     <p class="lede" id="done-text"></p>
     <button class="go" id="another" type="button">Add someone else</button>
+    <!-- Give a night out (17 Dec 2026). Only when late-email says this guest is 18 or over (it
+         knows once the board has sent the session); this page alone cannot tell, because the
+         board also lists under-18s whose parent consented. -->
+    <div class="gift hidden" id="gift">
+      <h2>Loved it? Give a night out.</h2>
+      <p id="gift-body">A gift for someone&rsquo;s whole group, emailed when you choose.</p>
+      <a class="go" id="gift-link" href="gift.html?src=clips-page" target="_blank" rel="noopener">Give a night out</a>
+    </div>
   </section>
 
   <p class="privacy">We keep your email for 30 days to send your session summary and clips, then
@@ -169,6 +182,7 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
       el('done-text').textContent = 'Everybody on the list has added an email. Your clips and stats from ' +
         venue + ' are on their way.';
       el('another').classList.add('hidden');
+      el('gift').classList.add('hidden');
       show('done');
       return;
     }
@@ -183,6 +197,19 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
     el('pick-lede').textContent = 'From your night at ' + venue + ': a summary of your session and videos of ' +
       'your best throws, by email. We never sell your email and never spam you.';
     show('pick');
+  }
+
+  // Give a night out: only for a guest late-email says is an adult, never otherwise. "Even 8am on
+  // Christmas morning" only while Christmas is still coming.
+  function offerGift(data) {
+    var box = el('gift');
+    var loc = typeof data.locationId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(data.locationId) ? data.locationId : '';
+    if (data.adult !== true) { box.classList.add('hidden'); return; }
+    var now = new Date();
+    el('gift-body').textContent = 'A gift for someone’s whole group, emailed when you choose' +
+      (now.getMonth() === 11 && now.getDate() <= 24 ? ', even 8am on Christmas morning.' : '.');
+    el('gift-link').href = 'gift.html?src=clips-page' + (loc ? '&pub=' + encodeURIComponent(loc) : '');
+    box.classList.remove('hidden');
   }
 
   function choose(p) {
@@ -221,6 +248,7 @@ button.quiet { background: none; border: 0; color: var(--dim); text-decoration: 
         el('done-text').textContent = 'Your session summary and clips from ' + venue +
           ' will be in your inbox shortly.';
         el('another').classList.toggle('hidden', players.every(function (p) { return done[p.id]; }));
+        offerGift(data);
         show('done');
       })
       .catch(function () {

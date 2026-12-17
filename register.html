@@ -398,6 +398,39 @@ button.link {
 .saved .step { margin: .9rem 0 0; }
 .saved button.second { background: var(--ink-3); border: 1px solid var(--line); }
 .saved .after.warn { color: var(--paper); }
+
+/* --- give a night out (17 Dec 2026) ------------------------------------------
+   A gift voucher for this pub, under everything else on the done screen. Adults only. */
+.gift {
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid #d9a441;
+  border-radius: 3px;
+  padding: 1rem;
+  margin: 0 0 1.4rem;
+}
+.gift h2 {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  margin: 0 0 .35rem;
+}
+.gift p { margin: 0 0 .9rem; color: var(--dim); font-size: .93rem; }
+.gift a.go {
+  display: block;
+  padding: .85rem 1rem;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #1a1206;
+  background: #d9a441;
+  border-radius: 3px;
+}
+.gift a.go:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 
 /* --- "Sure you want to skip?" ---------------------------------------------
@@ -719,6 +752,14 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     </p>
     <p class="lede" id="forget-done" hidden></p>
 
+    <!-- Give a night out (17 Dec 2026): a gift voucher for this board's pub. Shown only once the
+         page knows this player is 18 or over (offerGift); never to an under-18. -->
+    <div class="gift" id="gift" hidden>
+      <h2>Loving it? Give a night out.</h2>
+      <p id="gift-body">A gift for someone&rsquo;s whole group, emailed when you choose.</p>
+      <a class="go" id="gift-link" href="gift.html?src=join-phone" target="_blank" rel="noopener">Give a night out</a>
+    </div>
+
     <p class="privacy">You can close this page.</p>
   </section>
 
@@ -933,6 +974,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
 
     if (data.suiteName) { el('suite-name').textContent = data.suiteName; }
     emailCodes = data.emailCodes === true;
+    venueId = venueOf(code);
 
     if (data.full) {
       notice('form-notice-slot', 'This board is full',
@@ -980,6 +1022,38 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   function isAdult() {
     var age = ageFrom(birthDateIso());
     return age !== null && age >= 18;
+  }
+
+  // --- give a night out (17 Dec 2026) ------------------------------------------------
+  // A gift voucher for this board's pub, on the done screen, for adults only. The pub is the
+  // code's location, read only after describe said yes: the endpoint checked the code's
+  // signature against that location's key, so it is this board's pub. Used for nothing but the
+  // gift page's preselected pub (a link the guest could edit anyway); never sent back to us.
+  var venueId = '';
+
+  function venueOf(signed) {
+    try {
+      var b = signed.slice(0, signed.lastIndexOf('.')).replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) { b += '='; }
+      var loc = JSON.parse(atob(b)).loc;
+      return typeof loc === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(loc) ? loc : '';
+    } catch (e) { return ''; }
+  }
+
+  // "Even 8am on Christmas morning" only while Christmas is still coming.
+  function giftBody(now) {
+    var christmas = now.getMonth() === 11 && now.getDate() <= 24;
+    return 'A gift for someone’s whole group, emailed when you choose' +
+      (christmas ? ', even 8am on Christmas morning.' : '.');
+  }
+
+  // adult: this page or the endpoint knows the player is 18 or over. Anything less, no block.
+  function offerGift(adult) {
+    var box = el('gift');
+    if (adult !== true) { box.hidden = true; return; }
+    el('gift-body').textContent = giftBody(new Date());
+    el('gift-link').href = 'gift.html?src=join-phone' + (venueId ? '&pub=' + encodeURIComponent(venueId) : '');
+    box.hidden = false;
   }
 
   function onBirthDate() {
@@ -1324,6 +1398,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         }
 
         show('done');
+        // An adult by the date of birth (the endpoint and this page agree), or by the
+        // "I'm 18 or over" tick at a private event. Never an under-18.
+        offerGift(data.underEighteen !== true && !isMinor() && (eventMode ? true : isAdult()));
         // The form is gone, so a second submit is impossible; Remember me and Forget me
         // share this flag and would otherwise never respond.
         busy = false;
@@ -1397,6 +1474,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         el('done-body').textContent = 'Someone at the board taps you in when it’s your game, ' +
           (data.firstName || s.firstName) + '. Scan the board’s code again after this game to play another.';
         show('done');
+        // A saved event guest ticked "I'm 18 or over" (adultConfirmed above).
+        offerGift(true);
         return;
       }
       button.disabled = false;
@@ -1578,6 +1657,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         'when you’re ready to play.';
     offerForget(data.forgetToken);
     show('done');
+    // Remembered players are adults: the endpoint never remembers, or joins, an under-18.
+    offerGift(true);
   }
 
   function fetchJoinOptions() {
