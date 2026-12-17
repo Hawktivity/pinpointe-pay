@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#14141a">
 <title>Give a game of darts · GroupDarts</title>
-<meta name="description" content="Give someone a game of darts at their local: a code by email, with a card to print.">
+<meta name="description" content="Give someone a game of darts at their local: a card to print or send, or we email it to them when you choose.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
@@ -16,7 +16,12 @@
    Pick a pub and 30 or 60 minutes, pay on Stripe's own page, and come back to the code and a
    card to print. Stripe's webhook mints the code and emails it; this page only shows it.
 
+   Gift hand-over (17 Dec 2026): a card design, a message, and how it is given -- we email it to
+   them at a time picked here (send_at, UK time), or they give it themselves (save as picture,
+   print, copy the gift link to g.html). The card is drawn by gift-card.js everywhere it shows.
+
    gift.html?pub=<location>&m=30|60&src=clips|site|email   the choice, picked for you
+   gift.html?design=christmas|birthday|plain               the card picked for you
    gift.html#ref=<story link token>                        bought from a clips page
    gift.html?s=<Checkout Session id>                       back from Stripe: the card
 --------------------------------------------------------------------------- */
@@ -37,10 +42,13 @@ h1 { font-size: clamp(2.6rem, 13vw, 3.8rem); line-height: .95; margin: 0 0 .7rem
 p { margin: 0 0 .8rem; }
 .muted { color: var(--dim); }
 .hidden { display: none !important; }
-label.field { display: block; font-weight: 600; font-size: .85rem; margin: 1.1rem 0 .35rem; }
+label.field, .field { display: block; font-weight: 600; font-size: .85rem; margin: 1.1rem 0 .35rem; }
 select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239b9ba4' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; }
-select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(--paper); background-color: var(--ink-3);
+select, input[type=text], input[type=email], input[type=datetime-local], textarea { width: 100%; font: 500 1rem var(--body); color: var(--paper); background-color: var(--ink-3);
   border: 1px solid var(--line); border-radius: 12px; padding: .75rem .85rem; appearance: none; -webkit-appearance: none; }
+textarea { resize: vertical; min-height: 5.2rem; line-height: 1.4; }
+input[type=datetime-local] { color-scheme: dark; min-height: 3rem; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--brick-lit); outline-offset: 1px; }
 .lengths { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .lengths button { background: var(--ink-2); border: 2px solid var(--line); border-radius: 14px; padding: .8rem .5rem; cursor: pointer; text-align: center; color: var(--paper); font: inherit; }
 .lengths button b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.9rem; line-height: 1.05; }
@@ -57,28 +65,81 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 .center { text-align: center; }
 
-/* The card: dark on screen, black on white when printed. */
-.card { margin: 1.2rem 0; border-radius: 18px; padding: 1.6rem 1.3rem 1.4rem; text-align: center;
-  background: linear-gradient(150deg, var(--brick) 0%, #5e2422 100%); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
-.card .eyebrow { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; opacity: .9; }
-.card .what { font-family: var(--display); text-transform: uppercase; font-size: 2.6rem; line-height: 1; margin: .35rem 0 .2rem; }
-.card .for { font-size: 1.15rem; font-weight: 600; margin: .2rem 0 .9rem; }
-.card .code { display: inline-block; font-family: var(--display); font-size: 2rem; letter-spacing: .12em; background: var(--ink);
-  border-radius: 12px; padding: .5rem .9rem .45rem; margin: .2rem 0 .8rem; user-select: all; -webkit-user-select: all; }
-.card .how { font-size: .85rem; margin: 0 0 .5rem; }
-.card .from { font-style: italic; margin: .6rem 0 0; }
-.card .site { font-family: var(--display); letter-spacing: .14em; font-size: .8rem; margin-top: 1rem; opacity: .85; }
-.actions { display: flex; gap: .6rem; flex-wrap: wrap; justify-content: center; }
-.btn { border: 1px solid var(--line); background: var(--ink-3); color: var(--paper); border-radius: 999px; padding: .6rem 1.1rem;
-  font: 600 .9rem var(--body); cursor: pointer; text-decoration: none; }
+/* Card designs: three swatches, each a tiny copy of the real card. */
+.designs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+.design { position: relative; display: block; background: var(--ink-2); border: 2px solid var(--line); border-radius: 14px;
+  padding: .45rem .45rem .4rem; cursor: pointer; text-align: center; }
+.design input { position: absolute; opacity: 0; pointer-events: none; }
+.design canvas { display: block; width: 100%; height: auto; border-radius: 7px; }
+.design span { display: block; font-size: .8rem; font-weight: 600; margin-top: .35rem; color: var(--dim); }
+.design:has(input:checked) { border-color: var(--brick-lit); background: #2a1a19; }
+.design:has(input:checked) span { color: var(--paper); }
+.design:has(input:focus-visible) { outline: 2px solid var(--brick-lit); outline-offset: 2px; }
+
+.counter { text-align: right; font-size: .75rem; color: var(--dimmer); margin-top: .25rem; }
+.counter.near { color: var(--gold); }
+
+/* How do you want to give it? Two big choices; the picked one opens its own options. */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend.field { padding: 0; }
+.choice { display: flex; gap: .8rem; align-items: flex-start; background: var(--ink-2); border: 2px solid var(--line); border-radius: 14px;
+  padding: .85rem .95rem; cursor: pointer; margin-top: .6rem; }
+.choice input { appearance: none; -webkit-appearance: none; flex: none; width: 1.3rem; height: 1.3rem; margin: .15rem 0 0; border-radius: 50%;
+  border: 2px solid var(--dim); background: transparent; }
+.choice input:checked { border-color: var(--brick-lit); background: radial-gradient(circle, var(--brick-lit) 0 45%, transparent 50%); }
+.choice input:focus-visible { outline: 2px solid var(--brick-lit); outline-offset: 2px; }
+.choice b { display: block; font-size: 1rem; }
+.choice .muted { display: block; font-size: .85rem; }
+.choice:has(input:checked) { border-color: var(--brick-lit); background: #2a1a19; }
+.sub { border-left: 2px solid var(--line); margin: .2rem 0 .2rem 1.6rem; padding: .1rem 0 .4rem 1rem; }
+.sub .field:first-child { margin-top: .7rem; }
+.whens { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.when { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 3.1rem;
+  background: var(--ink-3); border: 2px solid var(--line); border-radius: 12px; padding: .45rem .5rem; font-size: .88rem; font-weight: 600; cursor: pointer; line-height: 1.25; }
+.when input { position: absolute; opacity: 0; pointer-events: none; }
+.when:has(input:checked) { border-color: var(--brick-lit); background: #2a1a19; }
+.when:has(input:focus-visible) { outline: 2px solid var(--brick-lit); outline-offset: 2px; }
+.hint { font-size: .8rem; color: var(--dim); margin: .35rem 0 0; }
+.field-error { font-size: .82rem; color: #f0a39e; margin: .35rem 0 0; }
+
+.preview { margin-top: 1.4rem; }
+.preview canvas { display: block; width: 100%; max-width: 22rem; height: auto; margin: 0 auto; filter: drop-shadow(0 14px 30px rgba(0,0,0,.45)); }
+.preview .caption { text-align: center; font-size: .85rem; color: var(--dim); margin: .7rem 0 0; }
+
+/* Wide screens: the form on the left, the preview kept in view on the right. */
+@media (min-width: 900px) {
+  body.choosing .wrap { max-width: 60rem; }
+  body.choosing .intro { max-width: 34rem; }
+  #form { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; grid-template-areas: "fields preview" "pay preview"; column-gap: 3rem; align-items: start; }
+  .fields { grid-area: fields; }
+  .preview { grid-area: preview; position: sticky; top: 1.2rem; margin-top: 1.1rem; }
+  .paybox { grid-area: pay; }
+}
+
+/* The card after paying */
+.cardbox { margin: 1.2rem auto; max-width: 24rem; }
+.cardbox canvas { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 34px rgba(0,0,0,.5)); }
+#card-print { display: none; }
+.status { background: var(--ink-2); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: .7rem .9rem; font-size: .95rem; margin: .4rem 0 0; }
+.status.sent { border-left-color: #4fae7b; }
+.status.failed { border-left-color: var(--brick-lit); background: #221615; color: #f0a39e; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.btn { border: 1px solid var(--line); background: var(--ink-3); color: var(--paper); border-radius: 999px; padding: .7rem 1rem;
+  font: 600 .9rem var(--body); cursor: pointer; text-decoration: none; text-align: center; }
 .btn.primary { background: var(--brick); border-color: var(--brick); }
 .note { background: var(--ink-2); border: 1px solid var(--line); border-radius: 12px; padding: .75rem .9rem; font-size: .9rem; margin-top: 1rem; }
+.toast { min-height: 1.4rem; text-align: center; font-size: .88rem; color: var(--gold); margin: .6rem 0 0; }
+.print-only { display: none; }
 @media print {
-  body { background: #fff; color: #000; }
+  @page { size: A4 portrait; margin: 12mm; }
+  html, body { background: #fff !important; color: #000; }
   .wrap { max-width: none; padding: 0; }
-  .noprint { display: none !important; }
-  .card { background: #fff; color: #000; border: 3px solid #000; box-shadow: none; max-width: 15cm; margin: 2cm auto; }
-  .card .code { background: #fff; color: #000; border: 2px dashed #000; }
+  .noprint, #loading, #choose, #problem { display: none !important; }
+  .cardbox { max-width: none; margin: 0; }
+  .cardbox canvas { display: none; }
+  /* A5 card centred on A4 with a cut line round it: fold the sheet, or cut it out. */
+  #card-print { display: block !important; width: 148mm; height: auto; margin: 14mm auto 0; outline: .3mm dashed #999; outline-offset: 3mm; }
+  .print-only { display: block; text-align: center; font: 500 9pt var(--body); color: #777; margin-top: 7mm; }
 }
 </style>
 </head>
@@ -90,44 +151,91 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
 
   <!-- Choosing -->
   <main id="choose" class="hidden">
-    <h1>Give a game</h1>
-    <p class="muted">A game of darts for their whole group, at the pub you pick. They get a code to type on the board; you get a card to print or send.</p>
+    <div class="intro">
+      <h1>Give a game</h1>
+      <p class="muted">A game of darts for their whole group, at the pub you pick. They get a code to type on the board. We can email it to them when you choose, or you give them the card yourself.</p>
+    </div>
 
     <form id="form" novalidate>
-      <label class="field" for="pub">Where</label>
-      <select id="pub"></select>
+      <div class="fields">
+        <label class="field" for="pub">Where</label>
+        <select id="pub"></select>
 
-      <label class="field">How long</label>
-      <div class="lengths" id="lengths" role="group" aria-label="How long"></div>
+        <label class="field">How long</label>
+        <div class="lengths" id="lengths" role="group" aria-label="How long"></div>
 
-      <div class="names">
-        <div><label class="field" for="to">To <span class="muted">(optional)</span></label><input type="text" id="to" maxlength="40" autocomplete="off" placeholder="Alex"></div>
-        <div><label class="field" for="from">From <span class="muted">(optional)</span></label><input type="text" id="from" maxlength="40" autocomplete="name" placeholder="Jo"></div>
+        <div class="field" id="design-label">Card</div>
+        <div class="designs" role="radiogroup" aria-labelledby="design-label">
+          <label class="design"><input type="radio" name="design" value="christmas"><canvas data-design="christmas" aria-hidden="true"></canvas><span>Christmas</span></label>
+          <label class="design"><input type="radio" name="design" value="birthday"><canvas data-design="birthday" aria-hidden="true"></canvas><span>Birthday</span></label>
+          <label class="design"><input type="radio" name="design" value="plain"><canvas data-design="plain" aria-hidden="true"></canvas><span>Plain</span></label>
+        </div>
+
+        <div class="names">
+          <div><label class="field" for="to">To <span class="muted">(optional)</span></label><input type="text" id="to" maxlength="40" autocomplete="off" placeholder="Alex"></div>
+          <div><label class="field" for="from">From <span class="muted">(optional)</span></label><input type="text" id="from" maxlength="40" autocomplete="name" placeholder="Jo"></div>
+        </div>
+
+        <label class="field" for="msg">Message <span class="muted">(optional)</span></label>
+        <textarea id="msg" maxlength="200" rows="3" placeholder="Happy Christmas. First round’s on you."></textarea>
+        <div class="counter" id="msg-count" aria-live="polite">0 / 200</div>
+
+        <fieldset>
+          <legend class="field">How do you want to give it?</legend>
+          <label class="choice"><input type="radio" name="delivery" value="email">
+            <span><b>Email it to them for me</b><span class="muted">We send them the card and code at the time you pick.</span></span></label>
+          <div class="sub hidden" id="email-opts">
+            <label class="field" for="remail">Their email</label>
+            <input type="email" id="remail" maxlength="254" autocomplete="off" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="alex@example.com">
+            <p class="field-error hidden" id="remail-error">Check their email address.</p>
+            <div class="field" id="when-label">When</div>
+            <div class="whens" role="radiogroup" aria-labelledby="when-label">
+              <label class="when"><input type="radio" name="when" value="now">Straight away</label>
+              <label class="when" id="when-eve"><input type="radio" name="when" value="eve">Christmas Eve, 6pm</label>
+              <label class="when" id="when-morning"><input type="radio" name="when" value="morning">Christmas morning, 8am</label>
+              <label class="when"><input type="radio" name="when" value="pick">Pick a date and time</label>
+            </div>
+            <div class="hidden" id="pick-box">
+              <label class="field" for="pick">Date and time <span class="muted">(UK time)</span></label>
+              <input type="datetime-local" id="pick" step="300">
+              <p class="field-error hidden" id="pick-error">Pick a time in the next two months.</p>
+            </div>
+          </div>
+          <label class="choice"><input type="radio" name="delivery" value="self">
+            <span><b>I’ll give it myself</b><span class="muted">You’ll get a card to print, a picture to send, and a link.</span></span></label>
+        </fieldset>
       </div>
 
-      <button type="submit" class="pay" id="pay" disabled>Pay by card</button>
-      <p class="small">You pay on Stripe’s secure page. The code comes to the email you give there, straight away. One session for the whole group, up to the time on the card.</p>
-      <div id="error" class="error hidden" role="alert"></div>
+      <div class="preview" aria-live="off">
+        <div class="field">Preview</div>
+        <canvas id="preview"></canvas>
+        <p class="caption" id="preview-caption"></p>
+      </div>
+
+      <div class="paybox">
+        <button type="submit" class="pay" id="pay" disabled>Pay by card</button>
+        <p class="small">You pay on Stripe’s secure page. The code comes to the email you give there too, straight away. One session for the whole group, up to the time on the card. The code doesn’t expire.</p>
+        <div id="error" class="error hidden" role="alert"></div>
+      </div>
     </form>
   </main>
 
   <!-- Back from Stripe -->
   <main id="done" class="hidden">
     <h1 class="noprint" id="done-h">Here’s your gift</h1>
-    <div class="card" id="card">
-      <div class="eyebrow">A gift for you</div>
-      <div class="what" id="card-what"></div>
-      <div class="for" id="card-for"></div>
-      <div class="code" id="card-code"></div>
-      <p class="how">At the board, tap <b>GOT A CODE?</b> and type this code.</p>
-      <p class="from" id="card-from"></p>
-      <div class="site">GROUPDARTS.COM</div>
+    <p class="status noprint hidden" id="delivery-status" role="status"></p>
+    <div class="cardbox">
+      <canvas id="card"></canvas>
+      <img id="card-print" alt="">
+      <p class="print-only">Cut along the dotted line.</p>
     </div>
     <div class="actions noprint">
-      <button type="button" class="btn primary" id="print">Print the card</button>
+      <button type="button" class="btn primary" id="save">Save as picture</button>
+      <button type="button" class="btn" id="print">Print the card</button>
       <button type="button" class="btn" id="copy">Copy the code</button>
-      <button type="button" class="btn" id="share" hidden>Send it</button>
+      <button type="button" class="btn" id="copy-link" hidden>Copy the gift link</button>
     </div>
+    <p class="toast noprint" id="toast" aria-live="polite"></p>
     <p class="note noprint" id="done-note"></p>
     <p class="center noprint"><a class="muted" href="gift.html">Give another</a></p>
   </main>
@@ -141,6 +249,7 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
 
 <script>window.PAY_MOCK_SCRIPT = 'gift-mock.js';</script>
 <script src="config.js"></script>
+<script src="gift-card.js"></script>
 <script>
 (function () {
   'use strict';
@@ -152,15 +261,24 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
   var MOCK = isLocal && q.has('mock') ? window.GIFT_MOCK : null;
   var ref = (/(?:^|&)ref=([A-Za-z0-9_-]{43})(?:&|$)/.exec(window.location.hash.replace(/^#/, '')) || [])[1] || '';
   var url = cfg.giftUrl || '';
+  var Card = window.GiftCard;
 
   function $(id) { return document.getElementById(id); }
-  function show(id) { ['loading', 'choose', 'done', 'problem'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+  function show(id) {
+    ['loading', 'choose', 'done', 'problem'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    document.body.classList.toggle('choosing', id === 'choose');
+  }
   function money(minor, currency) {
     var symbol = { GBP: '£', EUR: '€', USD: '$', ZAR: 'R' }[String(currency || 'GBP').toUpperCase()] || '';
     return symbol + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
   }
   function problem(title, text) { $('problem-h').textContent = title; $('problem-text').textContent = text; show('problem'); }
-  function toast(text) { $('done-note').textContent = text; }
+  var toastTimer = null;
+  function toast(text) {
+    $('toast').textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $('toast').textContent = ''; }, 5000);
+  }
 
   // ---- talking to gift-voucher (or, on localhost with ?mock, to a fake) ----------------------
   async function call(body) {
@@ -175,9 +293,68 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
     return b;
   }
 
+  // ---- UK time --------------------------------------------------------------------------------
+  // The send time is picked as a UK wall-clock time and sent as UTC. Europe/London's own rules
+  // (from Intl) decide GMT or BST for that date: never a fixed offset.
+  var LONDON = 'Europe/London';
+  var partsFmt = new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  function londonParts(ms) {
+    var o = {};
+    partsFmt.formatToParts(new Date(ms)).forEach(function (p) { if (p.type !== 'literal') o[p.type] = Number(p.value); });
+    if (o.hour === 24) o.hour = 0;
+    return o;
+  }
+  function londonOffset(ms) {
+    var p = londonParts(ms);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+  }
+  // UK wall clock -> UTC milliseconds. Two passes so a date on the other side of a clock change
+  // from today still gets its own offset.
+  function ukToUtc(y, mo, d, h, mi) {
+    var wall = Date.UTC(y, mo - 1, d, h, mi);
+    var first = wall - londonOffset(wall);
+    return wall - londonOffset(first);
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ukInputValue(ms) {
+    var p = londonParts(ms);
+    return p.year + '-' + pad(p.month) + '-' + pad(p.day) + 'T' + pad(p.hour) + ':' + pad(p.minute);
+  }
+  function parseUkInput(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v || '');
+    return m ? ukToUtc(+m[1], +m[2], +m[3], +m[4], +m[5]) : NaN;
+  }
+  // "Christmas Eve, 6pm", "Christmas morning, 8am", or "Thursday 31 December, 2:30pm" (UK time).
+  var dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: LONDON, weekday: 'long', day: 'numeric', month: 'long' });
+  function whenText(ms) {
+    var p = londonParts(ms);
+    if (p.month === 12 && p.day === 24 && p.hour === 18 && p.minute === 0) return 'Christmas Eve, 6pm';
+    if (p.month === 12 && p.day === 25 && p.hour === 8 && p.minute === 0) return 'Christmas morning, 8am';
+    var h = p.hour % 12 || 12;
+    return dayFmt.format(new Date(ms)).replace(',', '') + ', ' + h + (p.minute ? ':' + pad(p.minute) : '') + (p.hour < 12 ? 'am' : 'pm');
+  }
+
+  // The clock. On localhost with ?mock&now=2026-12-24T19:00 (UK time) the page pretends it is then,
+  // so the Christmas choices can be seen coming and going.
+  var clockShift = 0;
+  if (MOCK && q.get('now')) { var fake = parseUkInput(q.get('now')); if (!isNaN(fake)) clockShift = fake - Date.now(); }
+  function now() { return Date.now() + clockShift; }
+  var DAY = 86400000, MAX_AHEAD = 60 * DAY, SLACK = 5 * 60000;
+
+  function christmasTimes() {
+    var y = londonParts(now()).year;
+    return { eve: ukToUtc(y, 12, 24, 18, 0), morning: ukToUtc(y, 12, 25, 8, 0) };
+  }
+  function inWindow(ms) { return ms > now() && ms <= now() + MAX_AHEAD - SLACK; }
+  function defaultDesign() {
+    var p = londonParts(now());
+    return p.month === 11 || (p.month === 12 && p.day <= 26) ? 'christmas' : 'plain';
+  }
+
   // ---- choosing ---------------------------------------------------------------------------
   var venues = [];
-  var chosen = { pub: null, minutes: null };
+  var chosen = { pub: null, minutes: null, design: 'plain', delivery: 'self', when: 'now' };
 
   // ?pub= is a location id, or the pub's page name on groupdarts.com (rising-sun, metropolis).
   function slugOf(name) { return String(name || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
@@ -201,6 +378,82 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
     var price = v && v.lengths.filter(function (l) { return l.minutes === chosen.minutes; })[0];
     $('pay').disabled = !price;
     $('pay').textContent = price ? 'Pay ' + money(price.priceMinor, v.currency) + ' by card' : 'Pick how long';
+    preview();
+  }
+
+  function radioValue(name) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : null; }
+  function setRadio(name, value) { var r = document.querySelector('input[name=' + name + '][value=' + value + ']'); if (r) r.checked = true; }
+
+  function cardData(extra) {
+    var v = pubOf(chosen.pub);
+    var d = { design: chosen.design, minutes: chosen.minutes || 60, venue: v ? v.venue : '',
+      toName: $('to').value.trim(), fromName: $('from').value.trim(), message: $('msg').value, code: null };
+    for (var k in extra || {}) d[k] = extra[k];
+    return d;
+  }
+
+  var previewQueued = false;
+  function preview() {
+    if (previewQueued) return;
+    previewQueued = true;
+    requestAnimationFrame(function () {
+      previewQueued = false;
+      if ($('choose').classList.contains('hidden')) return;
+      Card.draw($('preview'), cardData());
+      $('preview-caption').textContent = caption();
+    });
+  }
+  function drawThumbs() {
+    Array.prototype.forEach.call(document.querySelectorAll('.design canvas'), function (c) {
+      Card.draw(c, { design: c.getAttribute('data-design'), minutes: chosen.minutes || 60, venue: '', code: null }, { label: false });
+    });
+  }
+
+  // The send time picked, as UTC ms; null = straight away; NaN = not a usable time.
+  function sendAtMs() {
+    if (chosen.when === 'now') return null;
+    var t = christmasTimes();
+    if (chosen.when === 'eve') return inWindow(t.eve) ? t.eve : NaN;
+    if (chosen.when === 'morning') return inWindow(t.morning) ? t.morning : NaN;
+    var ms = parseUkInput($('pick').value);
+    if (isNaN(ms) || ms < now() - SLACK || ms > now() + MAX_AHEAD) return NaN;
+    return ms;
+  }
+  function caption() {
+    var to = $('to').value.trim();
+    if (chosen.delivery !== 'email') return 'You’ll get this card to print or send, with the code on it.';
+    var who = to || 'them';
+    var at = sendAtMs();
+    if (at === null) return 'We’ll email this to ' + who + ' as soon as you’ve paid.';
+    if (isNaN(at)) return 'We’ll email this to ' + who + ' at the time you pick.';
+    return 'We’ll email this to ' + who + ' on ' + whenText(at) + ' (UK time).';
+  }
+
+  function emailOk(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 254; }
+
+  function syncDelivery() {
+    chosen.delivery = radioValue('delivery') || 'self';
+    $('email-opts').classList.toggle('hidden', chosen.delivery !== 'email');
+    chosen.when = radioValue('when') || 'now';
+    $('pick-box').classList.toggle('hidden', chosen.when !== 'pick');
+    preview();
+  }
+
+  // The Christmas choices show only while they are still ahead (and inside the two months).
+  function syncWhens() {
+    var t = christmasTimes();
+    $('when-eve').classList.toggle('hidden', !inWindow(t.eve));
+    $('when-morning').classList.toggle('hidden', !inWindow(t.morning));
+    var picked = radioValue('when');
+    if ((picked === 'eve' && !inWindow(t.eve)) || (picked === 'morning' && !inWindow(t.morning))) setRadio('when', 'now');
+    var pick = $('pick');
+    pick.min = ukInputValue(now() + 10 * 60000);
+    pick.max = ukInputValue(now() + MAX_AHEAD - SLACK);
+    if (!pick.value) {
+      // a sensible start: tomorrow, 10am UK time
+      var p = londonParts(now() + DAY);
+      pick.value = ukInputValue(ukToUtc(p.year, p.month, p.day, 10, 0));
+    }
   }
 
   async function startChoosing() {
@@ -220,26 +473,87 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
     var m = Number(q.get('m'));
     chosen.minutes = m === 30 || m === 60 ? m : 60;
     sel.addEventListener('change', function () { chosen.pub = sel.value; drawLengths(); });
-    drawLengths();
+
+    chosen.design = Card.designs.indexOf(q.get('design')) >= 0 ? q.get('design') : defaultDesign();
+    setRadio('design', chosen.design);
+    setRadio('delivery', 'self');
+    setRadio('when', 'now');
+    syncWhens();
+    syncDelivery();
+
+    var HINTS = { christmas: 'Happy Christmas. First round’s on you.', birthday: 'Happy birthday. First round’s on you.', plain: 'Enjoy. First round’s on you.' };
+    $('msg').placeholder = HINTS[chosen.design];
+    document.querySelectorAll('input[name=design]').forEach(function (r) {
+      r.addEventListener('change', function () { chosen.design = radioValue('design'); $('msg').placeholder = HINTS[chosen.design]; preview(); });
+    });
+    document.querySelectorAll('input[name=delivery], input[name=when]').forEach(function (r) {
+      r.addEventListener('change', function () { syncWhens(); syncDelivery(); $('pick-error').classList.add('hidden'); });
+    });
+    ['to', 'from'].forEach(function (id) { $(id).addEventListener('input', preview); });
+    $('msg').addEventListener('input', function () {
+      var n = $('msg').value.length;
+      $('msg-count').textContent = n + ' / 200';
+      $('msg-count').classList.toggle('near', n >= 180);
+      preview();
+    });
+    $('remail').addEventListener('input', function () { $('remail-error').classList.add('hidden'); });
+    $('remail').addEventListener('blur', function () {
+      var v = $('remail').value.trim();
+      $('remail-error').classList.toggle('hidden', !v || emailOk(v));
+    });
+    $('pick').addEventListener('input', function () { $('pick-error').classList.add('hidden'); preview(); });
+    $('pick').addEventListener('change', preview);
+    window.addEventListener('resize', preview);
+
     show('choose');
+    await Card.ready();
+    drawThumbs();
+    drawLengths();
   }
 
   $('form').addEventListener('submit', async function (e) {
     e.preventDefault();
     var btn = $('pay');
-    btn.disabled = true;
     $('error').classList.add('hidden');
+
+    var delivery = chosen.delivery === 'email' ? 'email' : 'self';
+    var recipientEmail, sendAt = null;
+    if (delivery === 'email') {
+      recipientEmail = $('remail').value.trim().toLowerCase();
+      if (!emailOk(recipientEmail)) {
+        $('remail-error').classList.remove('hidden');
+        $('remail').focus();
+        return;
+      }
+      var at = sendAtMs();
+      if (at !== null && isNaN(at)) {
+        $('pick-error').classList.remove('hidden');
+        $('pick').focus();
+        return;
+      }
+      sendAt = at === null ? null : new Date(at).toISOString();
+    }
+
+    btn.disabled = true;
     var src = q.get('src');
+    var message = $('msg').value.trim();
     var b;
     try {
       b = await call({
         action: 'checkout', locationId: chosen.pub, minutes: chosen.minutes,
         toName: $('to').value, fromName: $('from').value,
         source: src === 'site' || src === 'email' ? src : 'pay',
-        storyToken: ref || undefined
+        storyToken: ref || undefined,
+        delivery: delivery,
+        recipientEmail: recipientEmail,
+        sendAt: delivery === 'email' ? sendAt : undefined,
+        message: message || undefined,
+        design: chosen.design
       });
     } catch (err) { b = {}; }
     if (b.ok && b.url) { window.location.href = b.url; return; }
+    if (b.reason === 'bad_recipient') $('remail-error').classList.remove('hidden');
+    if (b.reason === 'bad_time') $('pick-error').classList.remove('hidden');
     $('error').textContent = b.message || 'Card payment couldn’t start. Try again in a moment.';
     $('error').classList.remove('hidden');
     btn.disabled = false;
@@ -264,31 +578,76 @@ select, input[type=text] { width: 100%; font: 500 1rem var(--body); color: var(-
     }
   }
 
-  function drawCard(o) {
-    $('card-what').textContent = o.minutes + ' minutes of darts';
-    $('card-for').textContent = (o.toName ? 'For ' + o.toName + ' and friends' : 'For you and your friends') + ', at ' + o.venue;
-    $('card-code').textContent = o.code;
-    $('card-from').textContent = o.fromName ? 'From ' + o.fromName : '';
-    $('card-from').classList.toggle('hidden', !o.fromName);
+  // The recipient's own gift page: g?t=<token> beside this page (g.html where nothing serves
+  // pretty URLs: a local file or a local test server).
+  function giftLink(token) {
+    var base = window.location.href.split(/[?#]/)[0].replace(/[^/]*$/, '');
+    var page = window.location.protocol === 'file:' || isLocal ? 'g.html' : 'g';
+    return base + page + '?t=' + encodeURIComponent(token);
+  }
+
+  function deliveryLine(o) {
+    if (o.delivery !== 'email') return null;
+    var hint = o.recipientHint || 'them';
+    if (o.recipientSent) return { cls: 'sent', text: 'Sent to ' + hint + '.' };
+    if (o.recipientError) return { cls: 'failed', text: 'We couldn’t send it to ' + hint + ' — email hello@groupdarts.com.' };
+    var who = o.toName ? o.toName + ' (' + hint + ')' : hint;
+    var at = o.sendAt ? Date.parse(o.sendAt) : NaN;
+    if (!isNaN(at) && at > Date.now()) return { cls: '', text: 'We’ll email ' + who + ' on ' + whenText(at) + '.' };
+    return { cls: '', text: 'We’re emailing it to ' + who + ' now.' };
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      t.remove();
+      ok ? resolve() : reject(new Error('copy'));
+    });
+  }
+
+  async function drawCard(o) {
+    var data = { design: o.design || 'plain', minutes: o.minutes, venue: o.venue, toName: o.toName, fromName: o.fromName,
+      message: o.message, code: o.code, stamp: o.used ? 'Played' : null };
     $('done-h').textContent = o.used ? 'This gift has been played' : 'Here’s your gift';
+    var line = o.used ? null : deliveryLine(o);
+    $('delivery-status').classList.toggle('hidden', !line);
+    if (line) { $('delivery-status').textContent = line.text; $('delivery-status').className = 'status noprint ' + line.cls; }
     $('done-note').textContent = o.used
       ? 'Its code has been used at the board.'
       : o.emailed
-        ? 'We’ve emailed the code to ' + o.emailHint + ', with a link back to this card. Print it, or send the code on.'
-        : 'The code is on its way to your email too. Print the card, or send the code on.';
-    if (navigator.share) {
-      $('share').hidden = false;
-      $('share').onclick = function () {
-        navigator.share({ text: 'A game of darts for you at ' + o.venue + '! At the board, tap GOT A CODE? and type ' + o.code + '. groupdarts.com' })
-          .catch(function () {});
-      };
-    }
-    $('copy').onclick = function () {
-      navigator.clipboard.writeText(o.code).then(function () { toast('Copied ' + o.code + '.'); }, function () { toast('Press and hold the code to copy it.'); });
-    };
-    $('print').onclick = function () { window.print(); };
+        ? 'We’ve emailed the code to you at ' + o.emailHint + ' too, with a link back to this card.'
+        : 'The code is on its way to your email too.';
     document.title = 'A gift: ' + o.minutes + ' minutes of darts';
     show('done');
+
+    await Card.ready();
+    Card.draw($('card'), data);
+    window.addEventListener('resize', function () { Card.draw($('card'), data); });
+    var name = 'groupdarts-gift' + (o.toName ? '-for-' + String(o.toName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '') + '.png';
+    var pic = Card.picture(data, name);
+    pic.ready.then(function (blob) { $('card-print').src = URL.createObjectURL(blob); });
+
+    $('save').onclick = function () {
+      pic.save().then(function (how) {
+        if (how === 'downloaded') toast('Saved the picture to your downloads.');
+      }, function () { toast('That didn’t work. Press and hold the card to save it.'); });
+    };
+    $('print').onclick = function () { window.print(); };
+    $('copy').onclick = function () {
+      copyText(o.code).then(function () { toast('Copied ' + o.code + '.'); }, function () { toast('Couldn’t copy. The code is ' + o.code + '.'); });
+    };
+    if (o.giftToken) {
+      var link = giftLink(o.giftToken);
+      $('copy-link').hidden = false;
+      $('copy-link').onclick = function () {
+        copyText(link).then(function () { toast('Copied the link to their gift page.'); }, function () { toast('Couldn’t copy. Their gift page: ' + link); });
+      };
+    }
   }
 
   var sid = q.get('s');
