@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14141a">
+<title>A gift for you · GroupDarts</title>
+<meta name="description" content="Someone has given you a game of darts. Open your gift to see the card and your code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* ---------------------------------------------------------------------------
+   The recipient's gift page (17 Dec 2026, gift hand-over; pinpointe-supabase gift-voucher
+   action 'gift' -> gift_by_token). Served at /g?t=<the gift's own random token>; the link
+   comes in the recipient email, or the buyer copies it from gift.html after paying.
+
+   A wrapped present to tap open, then the card (gift-card.js, same as everywhere else), the
+   code to copy, how to use it and the pub. A played gift shows its card stamped; a refunded one
+   says it was cancelled. The page never sees the buyer's email or what was paid.
+
+   g.html?t=<token>
+--------------------------------------------------------------------------- */
+:root {
+  --ink: #14141a; --ink-2: #1b1b22; --ink-3: #24242c; --line: #2c2c34;
+  --brick: #a8433f; --brick-lit: #c0504b; --gold: #d9a441;
+  --paper: #f0f0f2; --dim: #9b9ba4; --dimmer: #74747e;
+  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  /* the wrapping paper, by card design */
+  --paper-a: #a8433f; --paper-b: #8c3532; --ribbon: #d9a441; --ribbon-dark: #a87a2a; --glow: rgba(192,80,75,.28);
+}
+body[data-design=christmas] { --paper-a: #b3202e; --paper-b: #8e1622; --ribbon: #e3b65a; --ribbon-dark: #a87a2a; --glow: rgba(23,99,63,.55); }
+body[data-design=birthday] { --paper-a: #d8344f; --paper-b: #b52a44; --ribbon: #ffd166; --ribbon-dark: #d9a441; --glow: rgba(236,122,54,.35); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 28%, var(--glow) 0%, transparent 60%), linear-gradient(168deg, #17171d 0%, #101015 100%);
+  background-attachment: fixed; color: var(--paper); font-family: var(--body); font-size: 17px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+.wrap { max-width: 30rem; margin: 0 auto; padding: 1.25rem 1rem calc(3rem + env(safe-area-inset-bottom)); }
+.brand { font-family: var(--display); letter-spacing: .12em; font-size: .85rem; color: var(--brick-lit); text-transform: uppercase; margin: 0 0 1rem; }
+h1 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; font-size: clamp(2.4rem, 12vw, 3.4rem); line-height: .95; margin: 0 0 .5rem; }
+h2 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em; font-size: 1.5rem; margin: 0 0 .4rem; }
+p { margin: 0 0 .8rem; }
+.muted { color: var(--dim); }
+.hidden { display: none !important; }
+.center { text-align: center; }
+.spinner { width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--brick-lit); margin: 4rem auto 1rem; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn { display: inline-block; border: 1px solid var(--line); background: var(--ink-3); color: var(--paper); border-radius: 999px; padding: .7rem 1.2rem;
+  font: 600 .95rem var(--body); cursor: pointer; text-decoration: none; text-align: center; }
+.btn.primary { background: var(--brick); border-color: var(--brick); }
+.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---- the wrapped present -------------------------------------------------------------- */
+#wrapped { text-align: center; padding-top: 1.5rem; }
+#wrapped .kicker { font-family: var(--display); text-transform: uppercase; font-size: clamp(2rem, 10vw, 2.8rem); line-height: 1; margin: 0 0 .4rem; }
+#wrapped .for { color: var(--dim); margin: 0 0 1.6rem; }
+.present { position: relative; display: block; margin: 0 auto; width: 240px; height: 270px; border: 0; padding: 0; background: none; cursor: pointer; color: inherit; font: inherit; }
+.present:focus-visible { outline: 2px solid var(--gold); outline-offset: 10px; border-radius: 12px; }
+.present .shadow { position: absolute; left: 30px; right: 30px; bottom: 34px; height: 18px; border-radius: 50%; background: rgba(0,0,0,.45); filter: blur(8px); }
+.present .box, .present .lid { position: absolute; display: block; border-radius: 7px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 17px), var(--ribbon) calc(50% - 17px), var(--ribbon) calc(50% + 17px), transparent calc(50% + 17px)),
+    radial-gradient(circle at 25% 25%, rgba(255,255,255,.16) 0 4px, transparent 5px) 0 0 / 34px 34px,
+    radial-gradient(circle at 75% 75%, rgba(255,255,255,.1) 0 3px, transparent 4px) 0 0 / 34px 34px,
+    linear-gradient(160deg, var(--paper-a), var(--paper-b)); }
+.present .box { left: 22px; right: 22px; bottom: 44px; height: 150px; box-shadow: inset 0 14px 18px -10px rgba(0,0,0,.45); }
+.present .lid { left: 10px; right: 10px; bottom: 186px; height: 46px; z-index: 2; box-shadow: 0 6px 10px rgba(0,0,0,.3); transform-origin: 20% 100%; }
+/* the bow: two loops and a knot, sitting on the lid */
+.present .bow { position: absolute; left: 50%; bottom: 40px; width: 0; height: 0; }
+.present .bow i { position: absolute; bottom: 0; width: 58px; height: 40px; border: 11px solid var(--ribbon); background: transparent; }
+.present .bow i:nth-child(1) { right: 2px; border-radius: 60% 10% 60% 60%; transform: rotate(-18deg); transform-origin: right bottom; }
+.present .bow i:nth-child(2) { left: 2px; border-radius: 10% 60% 60% 60%; transform: rotate(18deg); transform-origin: left bottom; }
+.present .bow b { position: absolute; left: -13px; bottom: -6px; width: 26px; height: 22px; border-radius: 7px; background: var(--ribbon-dark); box-shadow: inset 0 3px 0 var(--ribbon); }
+.present .label { position: absolute; left: 0; right: 0; bottom: 0; font-weight: 700; font-size: .95rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.present .wiggle { position: absolute; inset: 0; display: block; transform-origin: 50% 85%; animation: wiggle 4.5s ease-in-out 1.2s infinite; }
+@keyframes wiggle {
+  0%, 82%, 100% { transform: rotate(0); }
+  85% { transform: rotate(-4deg); } 88% { transform: rotate(3.5deg); } 91% { transform: rotate(-2.5deg); } 94% { transform: rotate(1.5deg); }
+}
+/* opening: the lid flies off, the box sinks away, a burst of sparks; then the card rises */
+.opening .present .wiggle { animation: none; }
+.opening .present .lid { animation: lid-off .7s cubic-bezier(.3,.7,.4,1) forwards; }
+.opening .present .box { animation: box-away .55s ease-in .3s forwards; }
+.opening .present .shadow, .opening .present .label { transition: opacity .3s; opacity: 0; }
+.opening .kicker, .opening .for { transition: opacity .4s .2s; opacity: 0; }
+@keyframes lid-off { to { transform: translate(40px, -190px) rotate(28deg); opacity: 0; } }
+@keyframes box-away { to { transform: translateY(30px) scale(.86); opacity: 0; } }
+.spark { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4px; border-radius: 2px; pointer-events: none;
+  animation: spark .95s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes spark {
+  0% { transform: translate(0, 0) rotate(0) scale(.4); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); opacity: 0; }
+}
+
+/* ---- opened ----------------------------------------------------------------------------- */
+#opened .head { text-align: center; margin: .6rem 0 1rem; }
+#opened .head p { color: var(--dim); }
+.cardbox { max-width: 24rem; margin: 0 auto 1.4rem; }
+.cardbox canvas { display: block; width: 100%; height: auto; filter: drop-shadow(0 16px 36px rgba(0,0,0,.55)); }
+.rise { animation: rise .8s cubic-bezier(.2,.8,.25,1) both; }
+@keyframes rise { from { transform: translateY(60px) scale(.9) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.panel { background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; padding: 1.1rem 1.1rem 1rem; margin: 0 0 1rem; }
+.codepanel { text-align: center; }
+.codepanel .label { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; color: var(--gold); }
+.bigcode { font-family: var(--display); font-size: clamp(1.6rem, 8.4vw, 2.6rem); letter-spacing: .1em; line-height: 1.1; margin: .3rem 0 .8rem; user-select: all; -webkit-user-select: all; white-space: nowrap; }
+.howto p:last-child { margin-bottom: 0; }
+.publine { display: flex; gap: .6rem; align-items: center; font-weight: 600; margin: .8rem 0 .2rem; }
+.publine svg { flex: none; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; max-width: 22rem; margin: 0 auto; }
+.actions .btn { padding: .7rem .6rem; font-size: .9rem; }
+.toast { min-height: 1.4rem; text-align: center; font-size: .88rem; color: var(--gold); margin: .6rem 0 0; }
+.foot { text-align: center; font-size: .8rem; color: var(--dimmer); margin-top: 1.6rem; }
+.foot a { color: var(--dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .present .wiggle { animation: none; }
+  .opening .present .lid, .opening .present .box { animation: none; transition: opacity .25s; opacity: 0; }
+  .rise { animation: fade .3s ease-out both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="brand">GroupDarts</p>
+
+  <div id="loading"><div class="spinner" aria-hidden="true"></div><p class="center muted">Fetching your gift…</p></div>
+
+  <!-- Wrapped -->
+  <main id="wrapped" class="hidden">
+    <p class="kicker" id="w-kicker">You’ve got a gift</p>
+    <p class="for" id="w-for"></p>
+    <button type="button" class="present" id="present" aria-label="Tap to open your gift">
+      <span class="wiggle">
+        <span class="shadow"></span>
+        <span class="box"></span>
+        <span class="lid"><span class="bow"><i></i><i></i><b></b></span></span>
+      </span>
+      <span class="label">Tap to open</span>
+    </button>
+  </main>
+
+  <!-- Opened -->
+  <main id="opened" class="hidden">
+    <div class="head">
+      <h1 id="o-h">A gift for you</h1>
+      <p id="o-sub"></p>
+    </div>
+    <div class="cardbox" id="cardbox"><canvas id="card"></canvas></div>
+
+    <section class="panel codepanel" id="codepanel">
+      <div class="label">Your code</div>
+      <div class="bigcode" id="code"></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="copy">Copy the code</button>
+        <button type="button" class="btn" id="save">Save as picture</button>
+      </div>
+      <p class="toast" id="toast" aria-live="polite"></p>
+    </section>
+
+    <section class="panel howto" id="howto">
+      <h2>How to use it</h2>
+      <p id="how-text"></p>
+      <div class="publine">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#d9a441" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+        <span id="pub"></span>
+      </div>
+      <p class="muted" id="once"></p>
+    </section>
+
+    <p class="foot">Any trouble? Email <a href="mailto:hello@groupdarts.com">hello@groupdarts.com</a>.</p>
+  </main>
+
+  <main id="problem" class="hidden center">
+    <h1 id="problem-h" style="margin-top:2.5rem">Not found</h1>
+    <p class="muted" id="problem-text"></p>
+  </main>
+</div>
+
+<script>window.PAY_MOCK_SCRIPT = 'gift-mock.js';</script>
+<script src="config.js"></script>
+<script src="gift-card.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var cfg = window.PAY_CONFIG || {};
+  var host = window.location.hostname;
+  var isLocal = host === 'localhost' || host === '127.0.0.1' || host === '' || host === '[::1]' || /\.local$/.test(host);
+  var q = new URLSearchParams(window.location.search);
+  var MOCK = isLocal && q.has('mock') ? window.GIFT_MOCK : null;
+  var url = cfg.giftUrl || '';
+  var Card = window.GiftCard;
+  var token = q.get('t') || '';
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) { ['loading', 'wrapped', 'opened', 'problem'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); }); }
+  function problem(title, text) { $('problem-h').textContent = title; $('problem-text').textContent = text; document.title = title + ' · GroupDarts'; show('problem'); }
+  var toastTimer = null;
+  function toast(text) {
+    $('toast').textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $('toast').textContent = ''; }, 5000);
+  }
+
+  // ---- talking to gift-voucher (or, on localhost with ?mock, to a fake) ----------------------
+  async function call(body) {
+    if (MOCK) return MOCK.call(body);
+    var r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: cfg.anonKey, authorization: 'Bearer ' + cfg.anonKey },
+      body: JSON.stringify(body)
+    });
+    var b = await r.json().catch(function () { return {}; });
+    if (!r.ok && !b.reason) b.reason = 'http_' + r.status;
+    return b;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (resolve, reject) {
+      var t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      t.remove();
+      ok ? resolve() : reject(new Error('copy'));
+    });
+  }
+
+  // Opened once on this phone? Then a revisit (at the pub, for the code) goes straight to the card.
+  var KEY = 'gd-gift-opened:' + token;
+  function wasOpened() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function markOpened() { try { localStorage.setItem(KEY, '1'); } catch (e) { /* private window */ } }
+
+  var NOT_FOUND = ['We can’t find this gift', 'Check you have the whole link from the email. If it still doesn’t open, email hello@groupdarts.com.'];
+
+  async function start() {
+    if (!/^[A-Za-z0-9_-]{22,128}$/.test(token)) { problem(NOT_FOUND[0], NOT_FOUND[1]); return; }
+    var b;
+    try { b = await call({ action: 'gift', token: token }); } catch (e) { b = {}; }
+    if (!b.ok && b.reason === 'not_found') { problem(NOT_FOUND[0], NOT_FOUND[1]); return; }
+    if (!b.ok) { problem('Not just now', 'Your gift can’t be fetched just now. Try again in a minute.'); return; }
+    if (b.state === 'not_found') { problem(NOT_FOUND[0], NOT_FOUND[1]); return; }
+    if (b.state === 'refunded') {
+      problem('This gift was cancelled', 'Its code no longer works. If you think that’s a mistake, email hello@groupdarts.com.');
+      return;
+    }
+    document.body.setAttribute('data-design', b.design || 'plain');
+    fill(b);
+    await Card.ready();
+    if (b.used || wasOpened()) { reveal(b, false); return; }
+    $('w-kicker').textContent = b.fromName ? b.fromName + ' has sent you a gift' : 'You’ve got a gift';
+    $('w-for').textContent = b.toName ? 'For ' + b.toName : '';
+    $('w-for').classList.toggle('hidden', !b.toName);
+    show('wrapped');
+    $('present').addEventListener('click', function () { unwrap(b); }, { once: true });
+  }
+
+  function fill(b) {
+    var minutes = Number(b.minutes) || 60;
+    $('o-h').textContent = b.used ? 'This gift has been played' : (b.toName ? 'For ' + b.toName : 'A gift for you');
+    $('o-sub').textContent = b.used
+      ? 'Its code has been used at the board' + (b.venue ? ' at ' + b.venue : '') + '.'
+      : (b.fromName ? 'From ' + b.fromName + '. ' : '') + minutes + ' minutes of darts for you and your friends.';
+    $('code').textContent = b.code || '';
+    $('how-text').innerHTML = '';
+    $('how-text').append('At the board, tap ', Object.assign(document.createElement('b'), { textContent: 'GOT A CODE?' }),
+      ' and type the code. It plays ' + minutes + ' minutes for your whole group.');
+    $('pub').textContent = b.venue || '';
+    $('once').textContent = 'It works once, at ' + (b.venue || 'this pub') + ' only.';
+    $('codepanel').classList.toggle('hidden', !!b.used || !b.code);
+    $('howto').classList.toggle('hidden', !!b.used);
+    document.title = (b.used ? 'A played gift' : 'A gift for you') + ' · GroupDarts';
+  }
+
+  function cardData(b) {
+    return { design: b.design || 'plain', minutes: b.minutes, venue: b.venue, toName: b.toName, fromName: b.fromName,
+      message: b.message, code: b.code, stamp: b.used ? 'Played' : null };
+  }
+
+  function sparks() {
+    var host = $('present');
+    var colours = ['#e3b65a', '#fbf6e9', getComputedStyle(document.body).getPropertyValue('--paper-a').trim() || '#c0504b', '#ffd166'];
+    for (var i = 0; i < 26; i++) {
+      var s = document.createElement('span');
+      s.className = 'spark';
+      var a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 130;
+      s.style.setProperty('--dx', Math.round(Math.cos(a) * d) + 'px');
+      s.style.setProperty('--dy', Math.round(Math.sin(a) * d - 40) + 'px');
+      s.style.setProperty('--r', Math.round(Math.random() * 540 - 270) + 'deg');
+      s.style.background = colours[i % colours.length];
+      if (i % 3 === 0) s.style.borderRadius = '50%';
+      s.style.animationDelay = (Math.random() * 0.12).toFixed(2) + 's';
+      host.appendChild(s);
+    }
+  }
+
+  function unwrap(b) {
+    markOpened();
+    $('wrapped').classList.add('opening');
+    if (!reduced) sparks();
+    setTimeout(function () { reveal(b, true); }, reduced ? 250 : 780);
+  }
+
+  var pic = null;
+  function reveal(b, animate) {
+    show('opened');
+    var data = cardData(b);
+    Card.draw($('card'), data);
+    window.addEventListener('resize', function () { Card.draw($('card'), data); });
+    if (animate) $('cardbox').classList.add('rise');
+    window.scrollTo(0, 0);
+    if (b.used || !b.code) return;
+    var name = 'groupdarts-gift' + (b.toName ? '-for-' + String(b.toName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '') + '.png';
+    pic = Card.picture(data, name);
+    $('save').onclick = function () {
+      pic.save().then(function (how) {
+        if (how === 'downloaded') toast('Saved the picture to your downloads.');
+      }, function () { toast('That didn’t work. Press and hold the card to save it.'); });
+    };
+    $('copy').onclick = function () {
+      copyText(b.code).then(function () { toast('Copied ' + b.code + '.'); }, function () { toast('Press and hold the code to copy it.'); });
+    };
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
