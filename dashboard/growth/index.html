@@ -146,6 +146,22 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 .init .in { color: var(--paper); font-weight: 600; }
 .init .res b { font-variant-numeric: tabular-nums; color: var(--paper); }
 .unplaced { font-size: 12px; color: var(--dimmer); margin-top: 4px; }
+/* Gift vouchers by channel (17 Dec): the campaign table, and the ready-made links to copy. */
+.gc-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px 18px; }
+.gc-links li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-width: 0; font-size: 12px; color: var(--dim); }
+.gc-links li code { grid-column: 1 / -1; grid-row: 2; }
+.gc-make { display: flex; align-items: center; gap: 8px 10px; min-width: 0; font-size: 12px; color: var(--dim); }
+.gc-links code, .gc-make code { font: 500 12px/1.3 var(--mono); color: var(--paper); overflow-wrap: anywhere; min-width: 0; flex: 1 1 auto; }
+.gc-links .small, .gc-make .small { flex: none; min-height: 32px; padding: 6px 10px; }
+.gc-make { flex-wrap: wrap; }
+.gc-make input[type=text] { width: auto; flex: 0 1 200px; min-width: 0; }
+#gc-table .sm { display: none; }
+@media (max-width: 520px) {
+  #gc-table .lg, #gc-table td.name .sub { display: none; }
+  #gc-table .sm { display: inline; }
+  #gc-table th, #gc-table td { padding-right: 8px; }
+  .gc-make code { flex-basis: 100%; order: 3; }
+}
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0d0d11; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; z-index: 20; }
 </style>
 </head>
@@ -240,6 +256,28 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       <div class="panel-head"><h2>After the night: clips page, gifts, rematches</h2><span class="note" id="clips-period"></span></div>
       <div id="clips"></div>
       <p class="note">From the clips email and its page (12 Dec 2026). Taps are counts only: no pixels or trackers, just which button, once per tap. "People" is how many pages tapped it at least once. Emails sent and pages opened only go back 30 days (the links are deleted after that). Gift takings are what buyers paid; the venue sees £0 when a gift is played.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Gift vouchers by channel</h2>
+        <div class="seg" role="group" aria-label="Gift vouchers: which days">
+          <button type="button" data-gw="7d">Last 7 days</button>
+          <button type="button" data-gw="period">In the period</button>
+        </div>
+      </div>
+      <p class="note" id="gc-period"></p>
+      <div class="scroll"><table class="t" id="gc-table"></table></div>
+      <p class="note">A channel is the tag on the link the buyer came in by: ?src= on any link to the gift page, or an ad's utm_source (and utm_campaign). Visits: browser sessions that opened the gift page with that tag (once each, counted per day, no person kept). Gifts sold: paid and not refunded, in the week bought. Conversion: gifts sold for every visit. To judge a paid ad, divide what it cost by its gifts sold. Gift buyers aren't matched to cards, so "Leave out" doesn't change this table. Untagged: no tag on the link (the gift page found from the site, the clips page or a typed address).</p>
+      <h3>Links to use</h3>
+      <ul class="gc-links" id="gc-links"></ul>
+      <div class="gc-make">
+        <label for="gc-tag">Make one</label>
+        <input type="text" id="gc-tag" maxlength="60" placeholder="poster-oa" autocomplete="off" spellcheck="false">
+        <code id="gc-made"></code>
+        <button class="small" type="button" id="gc-copy">Copy</button>
+      </div>
+      <p class="note">Lower case letters, digits, - and _ only (anything else is dropped), up to 40. Use a new tag for each ad or poster run you want to compare, and the same tag everywhere for one channel.</p>
     </section>
 
     <section class="panel">
@@ -364,14 +402,15 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   }
 
   // ---- state -----------------------------------------------------------------------------------
-  var state = { range: '8w', venue: 'all', tests: false, rows: [], events: [], growth: null, email: '', loadedAt: null, editing: null, insiderList: null };
+  var state = { range: '8w', venue: 'all', tests: false, giftWindow: '7d', giftCampaigns: null, rows: [], events: [], growth: null, email: '', loadedAt: null, editing: null, insiderList: null };
   try {
     var saved = JSON.parse(localStorage.getItem('hawktivity-growth-prefs') || '{}');
     if (['8w', '13w', 'all'].indexOf(saved.range) >= 0) state.range = saved.range;
     if (typeof saved.venue === 'string') state.venue = saved.venue;
     if (typeof saved.tests === 'boolean') state.tests = saved.tests;
+    if (saved.giftWindow === '7d' || saved.giftWindow === 'period') state.giftWindow = saved.giftWindow;
   } catch (e) {}
-  function savePrefs() { try { localStorage.setItem('hawktivity-growth-prefs', JSON.stringify({ range: state.range, venue: state.venue, tests: state.tests })); } catch (e) {} }
+  function savePrefs() { try { localStorage.setItem('hawktivity-growth-prefs', JSON.stringify({ range: state.range, venue: state.venue, tests: state.tests, giftWindow: state.giftWindow })); } catch (e) {} }
 
   // The first Monday shown (a UK date), or null for all time.
   function rangeStartKey() {
@@ -434,7 +473,9 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       : sb.rpc('dashboard_private_events', { p_from: iso, p_to: null }).then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; });
     // The clips page's counts: their own call, so a project without them yet still loads the rest.
     var clipsP = rpc('dashboard_clips_page', { p_from: iso }).then(function (r) { return r.error ? null : r.data; }, function () { return null; });
-    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso }), insiders.load(sb, from, MOCK), clipsP]).then(function (all) {
+    // Gift vouchers by channel (17 Dec): likewise its own call.
+    var giftP = rpc('dashboard_gift_campaigns', { p_from: iso }).then(function (r) { return r.error ? null : r.data; }, function () { return null; });
+    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso }), insiders.load(sb, from, MOCK), clipsP, giftP]).then(function (all) {
       loading = false; $('refresh').disabled = false;
       var r = all[0], g = all[2];
       var denied = (r.error && r.error.code === '42501') || (g.error && g.error.code === '42501');
@@ -447,6 +488,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       state.rows = (r.data || []).map(function (x) { return derive(x, evSessions); });
       state.growth = g.data || { campaigns: [], linkHits: [], venues: [] };
       state.clips = all[4] && all[4].ok ? all[4].rows || [] : null;
+      state.giftCampaigns = all[5] && all[5].ok ? all[5] : null;
       state.loadedAt = new Date();
       fillVenues();
       render();
@@ -530,7 +572,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 
   // ---- render -----------------------------------------------------------------------------------------
   function render() {
-    document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === state.range)); });
+    document.querySelectorAll('.seg button[data-range]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.range === state.range)); });
     $('tests').checked = state.tests;
     $('stamp').textContent = state.loadedAt ? 'Updated ' + withGmt(fmtTime.format(state.loadedAt), state.loadedAt, TZ) : '';
     var g = groups();
@@ -548,6 +590,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     renderFree(g);
     renderHeard(g);
     renderClips();
+    renderGiftCampaigns();
     renderLinks();
     renderCampaigns();
   }
@@ -970,6 +1013,102 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
         })))));
   }
 
+  // ---- gift vouchers by channel (17 Dec) ------------------------------------------------------------
+  // dashboard_gift_campaigns (pinpointe-supabase 20261217220000): per campaign, week and pub, gift page
+  // visits, gifts sold, takings and refunds; 'last7' the same for the last 7 UK days.
+  var GIFT_LINK = 'https://pay.hawktivity.com/gift?src=';
+  var GIFT_TAGS = [['fb', 'Facebook ads'], ['ig', 'Instagram ads'], ['poster-rs', 'Posters at The Rising Sun'],
+                   ['poster-met', 'Posters at Metropolis'], ['mailer', 'The mailer'], ['nub', 'Nub News']];
+  var GIFT_TAG_NAME = { '(none)': 'Untagged', '(other)': 'Other tags', site: 'groupdarts.com', email: 'Offers email', clips: 'Clips page' };
+  GIFT_TAGS.forEach(function (x) { GIFT_TAG_NAME[x[0]] = x[1]; });
+  // As the gift page and gift-voucher clean a tag: lower case, spaces to '-', anything but
+  // a-z 0-9 _ - dropped, no leading _ or -, at most 40.
+  function cleanCampaign(v) {
+    var c = String(v || '').toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').replace(/^[_-]+/, '').slice(0, 40);
+    return /^[a-z0-9][a-z0-9_-]{0,39}$/.test(c) ? c : '';
+  }
+  // The clipboard API where it is allowed, else the old select-and-copy.
+  function copyText(t) {
+    function old() {
+      return new Promise(function (ok, fail) {
+        var a = h('textarea', { style: 'position:fixed;top:0;left:0;opacity:0' }); a.value = t; document.body.append(a); a.select();
+        var done = false;
+        try { done = document.execCommand('copy'); } catch (e) { /* refused */ }
+        a.remove();
+        if (done) ok(); else fail();
+      });
+    }
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(old);
+    return old();
+  }
+  function copyButton(get) {
+    return h('button', { class: 'small', type: 'button', text: 'Copy', onclick: function () {
+      var t = get(); if (!t) { toast('Type a tag first.'); return; }
+      copyText(t).then(function () { toast('Copied ' + t); }, function () { toast('Couldn’t copy. The link is ' + t); });
+    } });
+  }
+  function fillGiftLinks() {
+    $('gc-links').replaceChildren.apply($('gc-links'), GIFT_TAGS.map(function (x) {
+      var link = GIFT_LINK + x[0];
+      return h('li', null, h('span', { class: 'lbl', text: x[1] }), h('code', { text: link.replace(/^https:\/\//, '') }), copyButton(function () { return link; }));
+    }));
+    function made() { var c = cleanCampaign($('gc-tag').value); return c ? GIFT_LINK + c : ''; }
+    function sync() { $('gc-made').textContent = (made() || GIFT_LINK + '…').replace(/^https:\/\//, ''); }
+    $('gc-tag').addEventListener('input', sync);
+    $('gc-copy').replaceWith(Object.assign(copyButton(made), { id: 'gc-copy' }));
+    sync();
+  }
+  function conversion(sold, visits) {
+    if (!visits) return '–';
+    var v = 100 * sold / visits;
+    return (v > 0 && v < 10 ? v.toFixed(1) : String(Math.round(v))) + '%';
+  }
+  function renderGiftCampaigns() {
+    document.querySelectorAll('.seg button[data-gw]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.gw === state.giftWindow)); });
+    var t = $('gc-table');
+    var d = state.giftCampaigns;
+    var last7 = state.giftWindow === '7d';
+    var start = rangeStartKey();
+    var where = state.venue === 'all' ? 'both pubs' : venueName(state.venue);
+    var since = d && d.visitsSince ? ' Visits counted since ' + shortDay(d.visitsSince) + '.' : '';
+    $('gc-period').textContent = (last7 ? 'Last 7 days (today and the six before)' : (start ? 'From ' + shortDay(start) : 'All time')) + ', ' + where + '.' + since
+      + (state.venue === 'all' ? '' : ' With one pub chosen, visits only count when the link named the pub (?pub=), so conversion reads high.');
+    if (d == null) { t.replaceChildren(h('tbody', null, h('tr', null, h('td', { class: 'name', text: 'Not on this database yet.' })))); return; }
+    var by = {};
+    (last7 ? d.last7 || [] : d.rows || []).forEach(function (r) {
+      if (!state.tests && r.isTest) return;
+      if (state.venue !== 'all' && r.locationId !== state.venue) return;
+      if (!last7 && start && r.week < start) return;
+      var x = by[r.campaign] || (by[r.campaign] = { campaign: r.campaign, visits: 0, sold: 0, takings: 0, refunded: 0 });
+      x.visits += r.visits || 0; x.sold += r.sold || 0; x.takings += r.takingsMinor || 0; x.refunded += r.refunded || 0;
+    });
+    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) {
+      return (b.sold - a.sold) || (b.visits - a.visits) || (a.campaign < b.campaign ? -1 : 1);
+    });
+    var tot = list.reduce(function (m, x) { m.visits += x.visits; m.sold += x.sold; m.takings += x.takings; m.refunded += x.refunded; return m; },
+      { visits: 0, sold: 0, takings: 0, refunded: 0 });
+    function row(x, cls, name, sub) {
+      return h('tr', cls ? { class: cls } : null,
+        h('td', { class: 'name' }, name, sub ? h('span', { class: 'sub', text: sub }) : null),
+        h('td', { class: 'n', text: String(x.visits) }),
+        h('td', { class: 'n' }, String(x.sold), x.refunded ? h('span', { class: 'sub', text: x.refunded + ' refunded' }) : null),
+        h('td', { class: 'n', text: money(x.takings) }),
+        h('td', { class: 'n', text: conversion(x.sold, x.visits) }));
+    }
+    t.replaceChildren(
+      // On a phone the long headings give way to short ones, so all five columns fit.
+      h('thead', null, h('tr', null, h('th', { text: 'Channel' }), h('th', { class: 'n', text: 'Visits' }),
+        h('th', { class: 'n' }, h('span', { class: 'lg', text: 'Gifts sold' }), h('span', { class: 'sm', text: 'Sold' })),
+        h('th', { class: 'n', text: 'Takings' }),
+        h('th', { class: 'n' }, h('span', { class: 'lg', text: 'Conversion' }), h('span', { class: 'sm', text: 'Conv.' })))),
+      h('tbody', null, list.length ? list.map(function (x) {
+        var known = GIFT_TAG_NAME[x.campaign];
+        var tagged = x.campaign.charAt(0) !== '(';
+        return row(x, null, known || x.campaign, known && tagged ? '?src=' + x.campaign : null);
+      }).concat(list.length > 1 ? [row(tot, 'total', 'All channels')] : [])
+        : [h('tr', null, h('td', { colspan: 5, class: 'name', text: last7 ? 'No gift page visits or gifts in the last 7 days.' : 'No gift page visits or gifts in this period.' }))]));
+  }
+
   function renderLinks() {
     var t = $('links-table');
     var hits = (state.growth && state.growth.linkHits) || [];
@@ -1100,9 +1239,13 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     show('app');
     load();
   }
-  document.querySelectorAll('.seg button').forEach(function (b) {
+  document.querySelectorAll('.seg button[data-range]').forEach(function (b) {
     b.addEventListener('click', function () { if (state.range === b.dataset.range) return; state.range = b.dataset.range; savePrefs(); load(); });
   });
+  document.querySelectorAll('.seg button[data-gw]').forEach(function (b) {
+    b.addEventListener('click', function () { state.giftWindow = b.dataset.gw; savePrefs(); renderGiftCampaigns(); });
+  });
+  fillGiftLinks();
   $('venue').addEventListener('change', function () { state.venue = this.value; savePrefs(); render(); });
   insiders.fill($('insiders'));
   $('insiders').addEventListener('change', function () { insiders.setMode(this.value); render(); });

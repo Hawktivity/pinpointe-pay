@@ -20,9 +20,17 @@
    them at a time picked here (send_at, UK time), or they give it themselves (save as picture,
    print, copy the gift link to g.html). The card is drawn by gift-card.js everywhere it shows.
 
+   Gift campaigns (17 Dec 2026; migration 20261217220000_gift_campaigns): the link's tag, ?src=
+   (any value: fb, ig, poster-rs, mailer, nub, site, email...) else ?utm_source (+ '-' +
+   utm_campaign), cleaned to a-z 0-9 _ - (at most 40), is the campaign. It is kept in
+   sessionStorage (Stripe's cancel link has no ?src), sent with the checkout, and one 'visit' per
+   browser session per campaign is counted (a counter, no person). ?src still sets the order's
+   source (site, email, else pay) exactly as before.
+
    gift.html?pub=<location>&m=30|60&src=clips|site|email   the choice, picked for you
    gift.html?design=christmas|birthday|plain               the card picked for you
    gift.html#ref=<story link token>                        bought from a clips page
+   gift.html?src=fb | ?utm_source=meta&utm_campaign=xmas   the campaign the link is for
    gift.html?s=<Checkout Session id>                       back from Stripe: the card
 --------------------------------------------------------------------------- */
 :root {
@@ -456,9 +464,47 @@ legend.field { padding: 0; }
     }
   }
 
+  // ---- the campaign (17 Dec 2026) ----------------------------------------------------------------
+  // As gift-voucher's cleanCampaign (rules.ts): lower case, spaces to '-', anything but a-z 0-9 _ -
+  // dropped, no leading _ or -, at most 40 characters; '' when nothing usable is left.
+  var CAMPAIGN_KEY = 'gift-campaign';
+  var campaign = '';
+  function cleanCampaign(v) {
+    if (typeof v !== 'string' || v.length > 500) return '';
+    var c = v.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').replace(/^[_-]+/, '').slice(0, 40);
+    return /^[a-z0-9][a-z0-9_-]{0,39}$/.test(c) ? c : '';
+  }
+  // ?src= first (any value), else ?utm_source with its utm_campaign; else the one this tab came in
+  // with (back from Stripe's cancel link, which carries only ?pub and ?m).
+  function campaignOf() {
+    var c = '';
+    if (q.has('src')) c = cleanCampaign(q.get('src'));
+    else if (q.get('utm_source')) c = cleanCampaign(q.get('utm_source') + (q.get('utm_campaign') ? '-' + q.get('utm_campaign') : ''));
+    try {
+      if (c) sessionStorage.setItem(CAMPAIGN_KEY, c);
+      else c = cleanCampaign(sessionStorage.getItem(CAMPAIGN_KEY) || '');
+    } catch (e) { /* private window: this page view only */ }
+    return c;
+  }
+  // One visit per browser session per campaign ('' = untagged), fire and forget: never waited
+  // for, never shown. Not from a ?mock copy that has no fake to talk to.
+  function countVisit(list) {
+    if (q.has('mock') && !MOCK) return;
+    var key = 'gift-visit:' + (campaign || '(none)');
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { /* count it anyway */ }
+    var id = q.get('pub');
+    var pub = id ? (list || []).filter(function (v) { return v.locationId === id || slugOf(v.venue) === id; })[0] : null;
+    try {
+      Promise.resolve(call({ action: 'visit', campaign: campaign || undefined, locationId: pub ? pub.locationId : undefined }))
+        .catch(function () { /* a counter */ });
+    } catch (e) { /* a counter */ }
+  }
+
   async function startChoosing() {
+    campaign = campaignOf();
     var b;
     try { b = await call({ action: 'options' }); } catch (e) { b = {}; }
+    countVisit(b && b.venues);
     if (!b.ok) { problem('Not just now', 'Gift vouchers can’t be bought just now. Try again in a minute.'); return; }
     venues = b.venues || [];
     if (venues.length === 0) { problem('Coming soon', 'None of our pubs sell gift vouchers yet.'); return; }
@@ -548,7 +594,8 @@ legend.field { padding: 0; }
         recipientEmail: recipientEmail,
         sendAt: delivery === 'email' ? sendAt : undefined,
         message: message || undefined,
-        design: chosen.design
+        design: chosen.design,
+        campaign: campaign || undefined
       });
     } catch (err) { b = {}; }
     if (b.ok && b.url) { window.location.href = b.url; return; }

@@ -9,6 +9,9 @@
  *     The fake checkout checks the new fields as the server does (their email -> bad_recipient,
  *     send time outside now-5min..now+60 days -> bad_time) and keeps what it was sent in
  *     sessionStorage 'gift-mock-checkout' so it can be inspected after the redirect.
+ *     A 'visit' (gift campaigns) is answered { ok: true } and appended to sessionStorage
+ *     'gift-mock-visits' (a JSON list of the bodies sent), so the page's one-per-session count
+ *     can be checked: gift.html?mock&src=FB_test!! sends campaign 'fb_test'.
  *   gift.html?mock&s=cs_test_...   the card; &state=pending|refunded, &used for a played one
  *     &design=christmas|birthday|plain  &msg=...  &to=  &from=  &m=30|60  &pub=mock-rs|mock-met
  *     &delivery=email|self         (default self)  &hint=a***@example.com
@@ -44,6 +47,15 @@
       return new Promise(function (resolve) {
         setTimeout(function () {
           if (body.action === 'options') return resolve({ ok: true, venues: venues });
+
+          if (body.action === 'visit') {
+            try {
+              var seen = JSON.parse(sessionStorage.getItem('gift-mock-visits') || '[]');
+              seen.push(body);
+              sessionStorage.setItem('gift-mock-visits', JSON.stringify(seen));
+            } catch (e) { /* private window */ }
+            return resolve({ ok: true });
+          }
 
           if (body.action === 'checkout') {
             try { sessionStorage.setItem('gift-mock-checkout', JSON.stringify(body)); } catch (e) { /* private window */ }
