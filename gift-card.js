@@ -488,14 +488,14 @@
   }
 
   // "An hour of daft games for you and your mates at The Rising Sun." /
-  // "For Alex and your mates: an hour of daft games at The Rising Sun."
+  // "For Alex and mates: an hour of daft games at The Rising Sun."
   function subLine(d) {
     var minutes = Number(d.minutes) > 0 ? Math.round(Number(d.minutes)) : 60;
     var length = lengthWords(minutes);
     var to = clean(d.toName, 40), venue = clean(d.venue, 80);
     var at = venue ? ' at ' + venue : '';
     return to
-      ? 'For ' + to + ' and your mates: ' + length.charAt(0).toLowerCase() + length.slice(1) + ' of daft games' + at + '.'
+      ? 'For ' + to + ' and mates: ' + length.charAt(0).toLowerCase() + length.slice(1) + ' of daft games' + at + '.'
       : length + ' of daft games for you and your mates' + at + '.';
   }
   var NO_SKILL = 'No skill needed. Honestly.';
