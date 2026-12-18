@@ -23,7 +23,8 @@
  *   nocard        describe says card is not on offer for an unpaid code: nothing can take
  *                 payment, and the page says so
  *   voucher       vouchers offered: RS-TEST-GOOD works once, RS-USED-0000, RS-GONE-0000
- *                 and anything else are refused
+ *                 and anything else are refused; RUTH2 or EPSOM (a Got a Code? code) is
+ *                 sent to the board
  *   cardonly      the same as voucher (kept so old links still work)
  *
  * Split payments -- a card-only venue, 4 players, 30 min, £20.00 (£5.00 a head):
@@ -490,6 +491,13 @@
       return later(body({
         ok: false, reason: 'past_closing', latestEndLocal: '22:50', longestFitting: null,
         message: 'Darts have finished for tonight. The last game has to finish by 22:50.'
+      }, 409));
+    }
+    if (typed === 'RUTH2' || typed === 'EPSOM') {
+      return later(body({
+        ok: false, reason: 'discount_code',
+        message: typed + ' is a 20% off code for the board’s touchscreen. Tap GOT A CODE? on the '
+          + 'board and type it there. The board then shows the lower price and a new QR code to scan.'
       }, 409));
     }
     if (typed === 'RSGONE0000') {

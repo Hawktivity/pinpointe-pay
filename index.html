@@ -323,7 +323,7 @@ button:focus-visible, input:focus-visible {
                    placeholder="e.g. RS-7KQ4-M9TX">
           </div>
           <button class="ghost" id="voucher-use" type="button">Use voucher</button>
-          <p class="hint" id="voucher-hint">A voucher covers one session, up to the time printed on it, for any number of players.</p>
+          <p class="hint" id="voucher-hint">A voucher covers one session, up to the time printed on it, for any number of players. A staff, leaflet or rematch code goes in on the board instead: tap GOT A CODE? on its screen.</p>
           <div id="voucher-notice-slot" hidden></div>
         </div>
       </div>
@@ -1939,6 +1939,8 @@ button:focus-visible, input:focus-visible {
           : data.reason === 'too_long' ? 'Too long for a voucher'
           : data.reason === 'past_closing' ? 'Too late tonight'
           : data.reason === 'expired' ? 'This code has expired'
+          // A staff, leaflet or rematch code (18 Dec 2026): it works, but only on the board.
+          : data.reason === 'discount_code' ? 'Use this code on the board'
           : 'That didn’t work',
         data.message || 'Check the code and try again.', data.reason !== 'unknown');
       el('voucher-code').select();
