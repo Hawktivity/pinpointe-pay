@@ -152,6 +152,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 .init { font-size: 12px; line-height: 1.4; color: var(--dim); }
 .init .in { color: var(--paper); font-weight: 600; }
 .init .res b { font-variant-numeric: tabular-nums; color: var(--paper); }
+.init .res .warn { color: var(--warn); }
 .unplaced { font-size: 12px; color: var(--dimmer); margin-top: 4px; }
 /* Gift vouchers by channel (17 Dec): the campaign table, and the ready-made links to copy. */
 .gc-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px 18px; }
@@ -244,7 +245,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     <section class="panel">
       <div class="panel-head"><h2>By source</h2><span class="note" id="source-period"></span></div>
       <div class="scroll"><table class="t" id="source-table"></table></div>
-      <p class="note">Paid: card takings from these groups (first game and anything after). Extended: groups that bought more time. Cost: campaigns marked as feeding the source, plus staff rewards (£2 a group) and the code discounts given. Cost per paying group divides it by the groups that paid anything by card.</p>
+      <p class="note">Paid: card takings from these groups (first game and anything after). Extended: groups that bought more time. Cost: campaigns marked as feeding the source, plus staff rewards (£2 a group) and the code discounts given. Cost per paying group divides it by the groups that paid anything by card. In the total row, only groups from sources that cost something count, so free sources (unknown, word of mouth) don't make spending look cheaper than it was.</p>
     </section>
 
     <div class="grid2">
@@ -255,7 +256,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       <section class="panel">
         <h2>What they said, board vs phone</h2>
         <div class="scroll"><table class="t" id="heard-table"></table></div>
-        <p class="note">"How did you hear about us?" for new groups. Phone: answered on a phone sign-up. Board: answered on the board's own screen (its card is not released yet, so expect few).</p>
+        <p class="note">"How did you hear about us?" for new groups. Phone: answered on a phone sign-up. Board: an answer with no phone sign-up behind it, so given on the board's own screen.</p>
       </section>
     </div>
 
@@ -547,7 +548,8 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   }
 
   // Insiders' payments (insiders.js): a session one of their cards paid for is left out everywhere.
-  function leftOut(r) { return insiders.leaveOut(r.raw, state.insiderList, insiders.mode()); }
+  // With no choice saved, this page leaves out all the Howes' cards: their sessions aren't growth.
+  function leftOut(r) { return insiders.leaveOut(r.raw, state.insiderList, insiders.mode('howes')); }
 
   function groups() {
     var startKey = rangeStartKey();
@@ -599,7 +601,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     $('tests').checked = state.tests;
     $('stamp').textContent = state.loadedAt ? 'Updated ' + withGmt(fmtTime.format(state.loadedAt), state.loadedAt, TZ) : '';
     var g = groups();
-    var mode = insiders.mode(), startKey = rangeStartKey();
+    var mode = insiders.mode('howes'), startKey = rangeStartKey();
     $('insiders').value = mode;
     $('insider-note').textContent = insiders.note(mode, state.rows.filter(function (r) {
       return r.newGroup && (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue)
@@ -645,18 +647,24 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   // at the venues it ran at and the venue chosen.
   function initiativeResult(c) {
     if (!c.feeds || !c.startsOn) return null;
-    var groupsIn = state.rows.filter(function (r) {
+    var fromSource = state.rows.filter(function (r) {
       if (!r.newGroup || (!state.tests && r.isTest) || leftOut(r)) return false;
       if (state.venue !== 'all' && r.locationId !== state.venue) return false;
       if ((c.locationIds || []).length && c.locationIds.indexOf(r.locationId) < 0) return false;
-      if (r.day < c.startsOn || (c.endsOn && r.day > c.endsOn)) return false;
       return c.feeds.indexOf('heard:') === 0 ? r.rowKey === c.feeds : r.key === c.feeds;
     });
+    var groupsIn = fromSource.filter(function (r) { return r.day >= c.startsOn && !(c.endsOn && r.day > c.endsOn); });
+    // Groups from the same source before the initiative's start (in the period shown). The source
+    // table counts them and this line doesn't, so the two disagree. A code or free minutes can't be
+    // used before they exist, so for those the start date is probably wrong. (Answers and queue
+    // joins come from many places, so earlier ones are expected and not flagged.)
+    var made = ['staff', 'leaflet', 'package', 'voucher', 'free'].indexOf(c.feeds) >= 0;
+    var before = made ? fromSource.filter(function (r) { return r.day < c.startsOn; }).length : 0;
     var today = dayKey(new Date());
     var endKey = c.endsOn && c.endsOn < today ? c.endsOn : today;
     var days = Math.max(1, Math.round((utcDay(endKey) - utcDay(c.startsOn)) / 864e5) + 1);
     var paying = groupsIn.filter(function (r) { return r.paid; }).length;
-    return { groups: groupsIn.length, paying: paying, perWeek: groupsIn.length * 7 / days, days: days, future: c.startsOn > today };
+    return { groups: groupsIn.length, paying: paying, perWeek: groupsIn.length * 7 / days, days: days, future: c.startsOn > today, before: before };
   }
   function feedWords(feeds) {
     if (feeds.indexOf('heard:') === 0) return 'who said "' + (HEARD_NAME[feeds.slice(6)] || feeds.slice(6)) + '"';
@@ -671,9 +679,10 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     if (!c.feeds) result = h('div', { class: 'res', text: 'No count tied to it.' });
     else if (!res) result = h('div', { class: 'res', text: 'Counts once it has a date.' });
     else if (res.future) result = h('div', { class: 'res', text: 'Not started yet.' });
-    else result = h('div', { class: 'res' }, h('b', { text: plural(res.groups, 'group') }), ' ' + feedWords(c.feeds) +
+    else result = h('div', { class: 'res' }, h('b', { text: plural(res.groups, 'group') }), ' ' + feedWords(c.feeds) + ' since ' + shortDay(c.startsOn) +
       (res.days >= 7 ? ', ' + (Math.round(res.perWeek * 10) / 10) + ' a week' : ' in ' + plural(res.days, 'day')) +
-      (c.costMinor && res.paying ? ' · ' + money(Math.round(c.costMinor / res.paying)) + ' per paying group' : ''));
+      (c.costMinor && res.paying ? ' · ' + money(Math.round(c.costMinor / res.paying)) + ' per paying group' : ''),
+      res.before ? h('span', { class: 'warn', text: ' · ' + plural(res.before, 'more group') + ' came this way before ' + shortDay(c.startsOn) + ': is the start date right?' }) : null);
     return h('div', { class: 'init' }, h('div', { class: 'in', text: c.name }), h('div', { text: bits.join(' · ') }), result);
   }
 
@@ -931,12 +940,13 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       var ia = order.indexOf(a.indexOf('heard:') === 0 ? 'said' : a), ib = order.indexOf(b.indexOf('heard:') === 0 ? 'said' : b);
       return ia - ib || rows[b].groups - rows[a].groups;
     });
-    var tot = { groups: 0, paying: 0, cardMinor: 0, extended: 0, cost: 0 };
+    var tot = { groups: 0, paying: 0, cardMinor: 0, extended: 0, cost: 0, costPaying: 0 };
     var head = h('tr', null, h('th', { text: 'Source' }), h('th', { class: 'n', text: 'Groups' }), h('th', { class: 'n', text: 'Paid' }),
       h('th', { class: 'n', text: 'Extended' }), h('th', { class: 'n', text: 'Cost' }), h('th', { class: 'n', text: 'Cost per paying group' }));
     var body = keys.map(function (k) {
       var x = rows[k], cost = x.campaignMinor + x.rewardMinor + x.offMinor;
       tot.groups += x.groups; tot.paying += x.paying; tot.cardMinor += x.cardMinor; tot.extended += x.extended; tot.cost += cost;
+      if (cost) tot.costPaying += x.paying;
       var parts = [];
       if (x.campaignMinor) parts.push(money(x.campaignMinor) + ' ' + x.campaigns.join(', '));
       if (x.rewardMinor) parts.push(money(x.rewardMinor) + ' staff rewards');
@@ -952,7 +962,8 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     });
     var foot = h('tr', { class: 'total' }, h('td', { text: 'All new groups' }), h('td', { class: 'n', text: String(tot.groups) }),
       h('td', { class: 'n', text: money(tot.cardMinor) }), h('td', { class: 'n', text: pct(tot.extended, tot.groups) }),
-      h('td', { class: 'n', text: tot.cost ? money(tot.cost) : '–' }), h('td', { class: 'n', text: tot.cost && tot.paying ? money(Math.round(tot.cost / tot.paying)) : '–' }));
+      h('td', { class: 'n', text: tot.cost ? money(tot.cost) : '–' }),
+      h('td', { class: 'n' }, tot.cost && tot.costPaying ? money(Math.round(tot.cost / tot.costPaying)) : '–', tot.cost ? h('span', { class: 'sub', text: 'over ' + tot.costPaying + ' paying from sources with a cost' } ) : null));
     t.replaceChildren(h('thead', null, head), h('tbody', null, body.length ? body : [h('tr', null, h('td', { colspan: 6, class: 'name', text: 'No new groups in this period.' }))], foot));
   }
 
@@ -960,6 +971,8 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var free = g.filter(function (r) { return r.firstFree; });
     var paid = free.filter(function (r) { return r.paidAfterFree; });
     var minor = paid.reduce(function (n, r) { return n + r.cardMinor; }, 0);
+    // A group on free minutes that also used a code is credited to the code in the source table.
+    var elsewhere = free.filter(function (r) { return r.key !== 'free'; }).length;
     var box = $('free');
     if (!free.length) { box.replaceChildren(h('div', { class: 'empty', text: 'No free first goes in this period.' })); return; }
     box.replaceChildren(
@@ -967,7 +980,8 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
         tile('Free first goes', String(free.length), null),
         tile('Paid to keep playing', pct(paid.length, free.length), paid.length + ' groups'),
         tile('Card takings after', money(minor), paid.length ? 'avg ' + money(Math.round(minor / paid.length)) : '')),
-      h('p', { class: 'note', style: 'margin-top:10px', text: 'A free first go is a session that began on free minutes (10 a head for adults\' emails, up to 10 a group). It paid to keep playing when any card payment followed on the same session.' }));
+      h('p', { class: 'note', style: 'margin-top:10px', text: 'A free first go is a session that began on free minutes (10 a head for adults\' emails, up to 10 a group). It paid to keep playing when any card payment followed on the same session.' +
+        (elsewhere ? ' ' + plural(elsewhere, 'of these') + ' also used a code, so the source table above credits ' + (elsewhere === 1 ? 'it' : 'them') + ' to the code, not to the free first go.' : '') }));
   }
 
   function renderHeard(g) {
@@ -1327,7 +1341,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   });
   fillGiftLinks();
   $('venue').addEventListener('change', function () { state.venue = this.value; savePrefs(); render(); });
-  insiders.fill($('insiders'));
+  insiders.fill($('insiders'), 'howes');
   $('insiders').addEventListener('change', function () { insiders.setMode(this.value); render(); });
   $('tests').addEventListener('change', function () { state.tests = this.checked; savePrefs(); fillVenues(); render(); });
   $('refresh').addEventListener('click', load);
