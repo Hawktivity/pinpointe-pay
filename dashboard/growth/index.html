@@ -98,6 +98,13 @@ input[type=text], input[type=date], input[type=number] { font-weight: 500; font-
 .chart text { fill: var(--dimmer); font: 500 11px var(--body); }
 .chart text.mk { fill: var(--paper); font: 600 10px var(--body); }
 .empty { color: var(--dimmer); font-size: 13px; padding: 24px 0; text-align: center; }
+/* Gift vouchers sold vs played (18 Dec 2026): the same view as the sessions page (../gifts.js). */
+:root { --c-gift: #a16ee0; --c-gift-ring: #cfb3f5; }
+.sw.line { width: 16px; height: 3px; border-radius: 0; background: var(--c-gift); }
+.sw.dash { width: 16px; height: 0; border-radius: 0; border-top: 2.5px dashed var(--c-gift-ring); }
+.chart text.gift-lbl { fill: var(--paper); font: 600 12px var(--body); }
+.gift-running { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.gift-running .chart { min-height: 220px; }
 .markers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px; font-size: 12px; color: var(--dim); }
 .markers li { display: flex; gap: 8px; align-items: baseline; }
 .num { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ink-3); border: 1px solid var(--dimmer); color: var(--paper); font: 600 10px/1 var(--body); padding: 0 4px; flex: none; }
@@ -255,6 +262,17 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     <section class="panel">
       <div class="panel-head"><h2>After the night: clips page, gifts, rematches</h2><span class="note" id="clips-period"></span></div>
       <div id="clips"></div>
+      <div class="gift-running">
+        <div class="panel-head">
+          <h3>Gift vouchers sold vs played</h3>
+          <div class="legend">
+            <span><i class="sw line"></i>Sold, running total</span>
+            <span><i class="sw dash"></i>Played, running total</span>
+          </div>
+        </div>
+        <p class="note">The same view as on the sessions page. The shaded gap is money taken for games still to be played. Follows the gift vouchers sold in this period, by the UK day each was bought and played; refunded gifts drop out of both lines.</p>
+        <div class="chart" id="gift-running"></div>
+      </div>
       <p class="note">From the clips email and its page (12 Dec 2026). Taps are counts only: no pixels or trackers, just which button, once per tap. "People" is how many pages tapped it at least once. Emails sent and pages opened only go back 30 days (the links are deleted after that). Gift takings are what buyers paid; the venue sees £0 when a gift is played.</p>
     </section>
 
@@ -318,6 +336,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 <script src="../../config.js"></script>
 <script src="../zone.js"></script>
 <script src="../insiders.js"></script>
+<script src="../gifts.js"></script>
 <script>if (window.DASHBOARD_MOCK) document.write('<script src="mock.js"><\/script>');</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
@@ -475,7 +494,9 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var clipsP = rpc('dashboard_clips_page', { p_from: iso }).then(function (r) { return r.error ? null : r.data; }, function () { return null; });
     // Gift vouchers by channel (17 Dec): likewise its own call.
     var giftP = rpc('dashboard_gift_campaigns', { p_from: iso }).then(function (r) { return r.error ? null : r.data; }, function () { return null; });
-    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso }), insiders.load(sb, from, MOCK), clipsP, giftP]).then(function (all) {
+    // Gift vouchers sold vs played (18 Dec): the sessions page's call and drawing (../gifts.js).
+    var giftSalesP = giftsView.load(sb, from, MOCK);
+    Promise.all([rowsP, eventsP, rpc('dashboard_growth', { p_from: iso }), insiders.load(sb, from, MOCK), clipsP, giftP, giftSalesP]).then(function (all) {
       loading = false; $('refresh').disabled = false;
       var r = all[0], g = all[2];
       var denied = (r.error && r.error.code === '42501') || (g.error && g.error.code === '42501');
@@ -489,6 +510,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       state.growth = g.data || { campaigns: [], linkHits: [], venues: [] };
       state.clips = all[4] && all[4].ok ? all[4].rows || [] : null;
       state.giftCampaigns = all[5] && all[5].ok ? all[5] : null;
+      state.giftSales = all[6];       // null: this database has no dashboard_gift_sales yet
       state.loadedAt = new Date();
       fillVenues();
       render();
@@ -590,6 +612,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     renderFree(g);
     renderHeard(g);
     renderClips();
+    renderGiftRunning();
     renderGiftCampaigns();
     renderLinks();
     renderCampaigns();
@@ -1013,6 +1036,22 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
         })))));
   }
 
+  // ---- gift vouchers sold vs played (18 Dec) --------------------------------------------------------
+  // The sessions page's view, from the same call (dashboard_gift_sales), over this page's period
+  // (from its first Monday, UK time), pub and tests.
+  // Shown right under the "Gift vouchers sold" tile: put back after the tiles each time
+  // renderClips redraws them (it replaces everything in #clips).
+  var giftWrap = document.querySelector('.gift-running');
+  function renderGiftRunning() {
+    var tilesRow = $('clips').querySelector('.tiles');
+    if (tilesRow) tilesRow.after(giftWrap); else $('clips').after(giftWrap);
+    var box = $('gift-running');
+    if (state.giftSales == null) { box.replaceChildren(h('div', { class: 'empty', text: 'Not on this database yet.' })); return; }
+    var k = rangeStartKey();
+    giftsView.renderRunning(box, giftsView.filter(state.giftSales, { tests: state.tests, venue: state.venue }),
+      { start: k ? giftsView.londonMidnightOfKey(k) : null });
+  }
+
   // ---- gift vouchers by channel (17 Dec) ------------------------------------------------------------
   // dashboard_gift_campaigns (pinpointe-supabase 20261217220000): per campaign, week and pub, gift page
   // visits, gifts sold, takings and refunds; 'last7' the same for the last 7 UK days.
@@ -1262,6 +1301,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   window.addEventListener('resize', function () {
     var w = $('weekly').clientWidth;
     if (state.rows.length && Math.abs(w - lastW) > 8) { lastW = w; renderWeekly(groups()); }
+    if (state.loadedAt) renderGiftRunning();
   });
 
   if (MOCK) { state.email = MOCK.email; enter(); }
