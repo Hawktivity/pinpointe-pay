@@ -17,7 +17,8 @@
    same product. Single dark theme, like the staff page.
 
    Chart colours are the dark steps of the reference categorical palette, validated
-   against this surface (#1b1b22): card blue, voucher orange, no-payment aqua.
+   against this surface (#1b1b22): card blue, voucher orange, no-payment aqua; gift
+   vouchers purple (18 Dec 2026), a lighter purple ring where a gift was played.
    Text never wears a series colour; a swatch beside it carries identity.
 --------------------------------------------------------------------------- */
 :root {
@@ -35,6 +36,8 @@
   --c-card: #3987e5;
   --c-voucher: #d95926;
   --c-none: #199e70;
+  --c-gift: #a16ee0;
+  --c-gift-ring: #cfb3f5;
   --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
   --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -157,6 +160,17 @@ select, .small {
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
 .sw.card { background: var(--c-card); } .sw.voucher { background: var(--c-voucher); } .sw.none { background: var(--c-none); }
+.sw.gift { background: var(--c-gift); }
+.sw.ring { background: transparent; border: 2.5px solid var(--c-gift-ring); border-radius: 50%; }
+.sw.line { width: 16px; height: 3px; border-radius: 0; background: var(--c-gift); }
+.sw.dash { width: 16px; height: 0; border-radius: 0; border-top: 2.5px dashed var(--c-gift-ring); }
+.chart text.gift-lbl { fill: var(--paper); font: 600 12px var(--body); }
+.tile.gift { grid-column: span 2; }
+.tile.gift.open { border-color: var(--c-gift); }
+@media (max-width: 1000px) { .tile.gift { grid-column: auto; } }
+@media (max-width: 520px) { .tile.gift.open { grid-column: 1 / -1; } }
+.charts > .panel.gift-panel { grid-column: 1 / -1; }
+.per-head-right { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
 .chart { position: relative; width: 100%; min-height: 220px; }
 .chart svg { display: block; width: 100%; overflow: visible; }
 .chart text { fill: var(--dimmer); font: 500 11px var(--body); }
@@ -337,18 +351,31 @@ select, .small {
       <div class="panel">
         <div class="panel-head">
           <h2 id="per-title">Hours per day</h2>
-          <div class="legend">
-            <span><i class="sw card"></i>Card</span>
-            <span><i class="sw voucher"></i>Voucher or free minutes</span>
-            <span><i class="sw none"></i>No payment</span>
+          <div class="per-head-right">
+            <div class="legend" id="per-legend"></div>
+            <div class="seg" role="group" aria-label="Show hours or money">
+              <button type="button" data-per="hours">Hours</button>
+              <button type="button" data-per="money">Money</button>
+            </div>
           </div>
         </div>
-        <p class="chart-note">Time bought, so a 15-minute session counts a quarter of an hour; extensions add theirs. A session with no payment counts its time on the board.</p>
+        <p class="chart-note" id="per-note"></p>
         <div class="chart" id="per-chart"></div>
       </div>
       <div class="panel">
         <div class="panel-head"><h2>Games played</h2></div>
         <div class="bars" id="games-chart"></div>
+      </div>
+      <div class="panel gift-panel">
+        <div class="panel-head">
+          <h2>Gift vouchers sold vs played</h2>
+          <div class="legend">
+            <span><i class="sw line"></i>Sold, running total</span>
+            <span><i class="sw dash"></i>Played, running total</span>
+          </div>
+        </div>
+        <p class="chart-note">The shaded gap is money taken for games still to be played. Follows the gift vouchers sold in this period: each counts on the day it was bought, and again on the played line on the day it was played. Refunded gifts drop out of both lines.</p>
+        <div class="chart" id="gift-chart"></div>
       </div>
       <div class="panel heard-panel">
         <div class="panel-head"><h2>How new groups heard</h2></div>
@@ -373,6 +400,7 @@ select, .small {
 <script src="../config.js"></script>
 <script src="zone.js"></script>
 <script src="insiders.js"></script>
+<script src="gifts.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
         integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"
         crossorigin="anonymous"></script>
@@ -387,6 +415,11 @@ select, .small {
  * Money follows the takings views: a card activation's price is the sale; a voucher
  * took no money and shows what it would have cost; refunds are of overpaid split
  * shares and never reduce a sale. Test sessions are hidden unless asked for.
+ *
+ * Gift vouchers (18 Dec 2026, gifts.js): dashboard_gift_sales(from). A gift is income on
+ * the day it was SOLD, so Takings adds gifts sold; a gift played shows as a ring on the
+ * Money view's day played and is never added again. A session played with a gift is
+ * told apart from a free code by its voucher's 'gift' flag.
  * -------------------------------------------------------------------------- */
 (function () {
   'use strict';
@@ -491,15 +524,17 @@ select, .small {
 
   // ---- state --------------------------------------------------------------
   var state = { range: '30d', venue: 'all', tests: false, rows: [], from: null, email: '', loadedAt: null, shown: PAGE, open: {},
-                seesPeople: false, payers: {}, events: [], eventBySession: {}, insiderList: null };
+                seesPeople: false, payers: {}, events: [], eventBySession: {}, insiderList: null,
+                gifts: null, per: 'hours' };
   try {
     var saved = JSON.parse(localStorage.getItem('hawktivity-dashboard-prefs') || '{}');
     if (['today', '7d', '30d', 'all'].indexOf(saved.range) >= 0) state.range = saved.range;
+    if (saved.per === 'hours' || saved.per === 'money') state.per = saved.per;
     if (typeof saved.tests === 'boolean') state.tests = saved.tests;
     if (typeof saved.venue === 'string') state.venue = saved.venue;
   } catch (e) { /* private window: defaults */ }
   function savePrefs() {
-    try { localStorage.setItem('hawktivity-dashboard-prefs', JSON.stringify({ range: state.range, tests: state.tests, venue: state.venue })); } catch (e) {}
+    try { localStorage.setItem('hawktivity-dashboard-prefs', JSON.stringify({ range: state.range, tests: state.tests, venue: state.venue, per: state.per })); } catch (e) {}
   }
 
   // ---- auth ---------------------------------------------------------------
@@ -586,10 +621,11 @@ select, .small {
     loading = true;
     $('refresh').disabled = true;
     var from = rangeFrom(state.range);
-    Promise.all([fetchRows(from), fetchEvents(from), insiders.load(sb, from, MOCK)]).then(function (both) {
+    Promise.all([fetchRows(from), fetchEvents(from), insiders.load(sb, from, MOCK), giftsView.load(sb, from, MOCK)]).then(function (both) {
       var r = both[0];
       state.events = both[1];
       state.insiderList = both[2];
+      state.gifts = both[3];          // null: this database has no dashboard_gift_sales yet
       state.eventBySession = {};
       state.events.forEach(function (ev) {
         (ev.sessions || []).forEach(function (sid) { state.eventBySession[ev.locationId + '/' + sid] = ev; });
@@ -623,8 +659,9 @@ select, .small {
     var x = r;
     x.start = new Date(r.startedAt);
     x.end = r.boardEndedAt ? new Date(r.boardEndedAt) : null;
-    x.how = !first ? 'none' : (freeTime(first.paidVia) ? 'voucher' : 'card');
+    x.how = !first ? 'none' : (isGift(first) ? 'gift' : freeTime(first.paidVia) ? 'voucher' : 'card');
     x.paidFor = 0; x.cardMinor = 0; x.voucherMinor = 0; x.refundedMinor = 0; x.minutesBought = 0; x.vouchers = 0;
+    x.giftPlays = 0;
     x.currency = (first && first.currency) || 'GBP';
     // A private evening's session: start-event's activation is voucher-shaped (paid_via
     // voucher, no code). It is not a voucher, and its money is the event's fee.
@@ -635,7 +672,9 @@ select, .small {
       if (a.kind === 'new' || a.kind === 'ext') x.minutesBought += a.minutes || 0;
       // An ambassador's covered share (compMinor, 25 Nov 2026) is part of the price nobody paid.
       if (a.paidVia === 'card') x.cardMinor += (a.priceMinor || 0) - (a.compMinor || 0);
-      if (a.paidVia === 'voucher' && !a.privateEvent) { x.voucherMinor += a.priceMinor || 0; x.vouchers++; }
+      // A gift's money was taken when it was sold (gift tiles); "Vouchers used" is the free ones.
+      if (isGift(a)) x.giftPlays++;
+      else if (a.paidVia === 'voucher' && !a.privateEvent) { x.voucherMinor += a.priceMinor || 0; x.vouchers++; }
       x.refundedMinor += a.refundedMinor || 0;
     });
     // People: those who threw in a game. A guest can register and never play, so the
@@ -696,7 +735,7 @@ select, .small {
 
   // ---- rendering ----------------------------------------------------------
   function render() {
-    document.querySelectorAll('.seg button').forEach(function (b) {
+    document.querySelectorAll('.seg button[data-range]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.range === state.range));
     });
     $('tests').checked = state.tests;
@@ -708,6 +747,7 @@ select, .small {
     var rows = visible();
     renderTiles(rows);
     renderPerDay(rows);
+    renderGifts();
     renderGames(rows);
     renderHeard(rows);
     renderList(rows);
@@ -722,7 +762,7 @@ select, .small {
   }
 
   function renderTiles(rows) {
-    var t = { sessions: rows.length, card: 0, voucher: 0, none: 0, people: 0, under18: 0, cardMinor: 0,
+    var t = { sessions: rows.length, card: 0, gift: 0, voucher: 0, none: 0, people: 0, under18: 0, cardMinor: 0,
               refunded: 0, vouchersUsed: 0, voucherMinor: 0, games: 0, playMin: 0, timed: 0, currency: 'GBP' };
     var gameTotals = {};
     rows.forEach(function (r) {
@@ -738,32 +778,65 @@ select, .small {
     var hire = visibleEvents().filter(function (ev) { return ev.priceMinor > 0; });
     var hireMinor = hire.reduce(function (s, ev) { return s + ev.priceMinor; }, 0);
     var cardSub = t.refunded ? money(t.refunded, t.currency) + ' of overpaid shares refunded' : (t.card ? 'avg ' + money(Math.round(t.cardMinor / Math.max(1, t.card)), t.currency) + ' a card session' : 'No card sales');
+    // Gift vouchers (18 Dec 2026): income on the day sold, so in Takings by when they were bought.
+    var gs = giftTotals();
+    var giftMinor = gs ? gs.sold.minor : 0;
+    var takingsTile = (hireMinor || giftMinor)
+      ? tile('Takings', money(t.cardMinor + giftMinor + hireMinor, t.currency),
+          [money(t.cardMinor, t.currency) + ' card',
+           giftMinor && money(giftMinor, t.currency) + ' gift vouchers sold',
+           hireMinor && money(hireMinor, t.currency) + ' private hire ('
+             + hire.map(function (ev) { return ev.venue + ' ' + fmtShort.format(new Date(ev.startsAt)); }).join(', ') + ')'
+          ].filter(Boolean).join(' · '))
+      : tile('Card takings', money(t.cardMinor, t.currency), cardSub);
     var tiles = $('tiles');
     tiles.replaceChildren(
       tile('Sessions', compact(t.sessions),
-        [t.card && t.card + ' card', t.voucher && t.voucher + ' voucher', t.none && t.none + ' no payment'].filter(Boolean).join(' · ') || 'None in this period'),
+        [t.card && t.card + ' card', t.gift && t.gift + ' gift', t.voucher && t.voucher + ' voucher', t.none && t.none + ' no payment'].filter(Boolean).join(' · ') || 'None in this period'),
       tile('People played', compact(t.people), t.under18 ? plural(t.under18, 'under 18', 'under 18') : (t.sessions ? 'avg ' + (t.people / t.sessions).toFixed(1) + ' a session' : '')),
-      hireMinor
-        ? tile('Takings', money(t.cardMinor + hireMinor, t.currency),
-            money(t.cardMinor, t.currency) + ' card · ' + money(hireMinor, t.currency) + ' private hire ('
-            + hire.map(function (ev) { return ev.venue + ' ' + fmtShort.format(new Date(ev.startsAt)); }).join(', ') + ')')
-        : tile('Card takings', money(t.cardMinor, t.currency), cardSub),
+      takingsTile,
       tile('Vouchers used', compact(t.vouchersUsed), t.vouchersUsed ? 'worth ' + money(t.voucherMinor, t.currency) + ', no money taken' : 'None used'),
       tile('Games played', compact(t.games), top ? 'Most played: ' + top : ''),
-      tile('Time on the board', hoursShort(t.playMin), t.timed ? 'avg ' + mins(Math.round(t.playMin / t.timed)) + ' a session' : '')
+      tile('Time on the board', hoursShort(t.playMin), t.timed ? 'avg ' + mins(Math.round(t.playMin / t.timed)) + ' a session' : ''),
+      gs ? giftTile('Gift vouchers sold', compact(gs.sold.n), gs.sold.n ? money(gs.sold.minor) + ' taken when bought' : 'None sold in this period') : null,
+      gs ? giftTile('Gift vouchers played', compact(gs.played.n), gs.played.n ? 'worth ' + money(gs.played.minor) + ', already counted when sold' : 'None played in this period') : null,
+      gs ? giftTile('Gift vouchers not played yet', money(gs.open.minor),
+             (gs.open.n ? plural(gs.open.n, 'gift voucher') + ' sold in this period still to come in'
+               : gs.sold.n ? 'Every gift sold in this period has been played' : 'None sold in this period')
+             + (gs.expired.n ? ' · ' + plural(gs.expired.n, 'expired') + ' unplayed, ' + money(gs.expired.minor) : ''), 'open') : null
     );
+  }
+  function giftTile(label, value, sub, extra) {
+    var el = tile(label, value, sub);
+    el.className = 'tile gift' + (extra ? ' ' + extra : '');
+    return el;
+  }
+
+  // Gift vouchers for the venue and tests picked (gifts.js), or null before the database has them.
+  function visibleGifts() {
+    return state.gifts == null ? null : giftsView.filter(state.gifts, { tests: state.tests, venue: state.venue });
+  }
+  function giftTotals() {
+    var g = visibleGifts();
+    return g == null ? null : giftsView.summary(g, state.from);
+  }
+  function renderGifts() {
+    var box = $('gift-chart');
+    var g = visibleGifts();
+    if (g == null) { box.replaceChildren(h('div', { class: 'empty', text: 'Gift vouchers are not on this database yet.' })); return; }
+    giftsView.renderRunning(box, g, { start: state.from, hourly: state.range === 'today' });
   }
 
   // Hours per day (per hour started, for Today), stacked by how the time was paid for.
   // Sessions come in 15 minutes, 30 minutes, an hour and more, so counting them says little:
   // each paid activation adds the minutes it bought (new and extensions; a join adds players,
   // not time), coloured by how that activation was paid, and a session with no payment at all
-  // adds its time on the board.
+  // adds its time on the board. Gift play (18 Dec 2026) has its own colour, apart from free codes.
   function minutesBy(r) {
-    var m = { card: 0, voucher: 0, none: 0 };
+    var m = { card: 0, gift: 0, voucher: 0, none: 0 };
     var acts = r.activations || [];
     acts.forEach(function (a) {
-      if (a.kind === 'new' || a.kind === 'ext') m[freeTime(a.paidVia) ? 'voucher' : 'card'] += a.minutes || 0;
+      if (a.kind === 'new' || a.kind === 'ext') m[actSw(a)] += a.minutes || 0;
     });
     if (!acts.length && r.lengthMin) m.none += r.lengthMin;
     return m;
@@ -773,61 +846,120 @@ select, .small {
     if (m < 60) return m + 'm';
     return (m % 60 ? (m / 60).toFixed(1) : String(m / 60)) + 'h';
   }
+  function moneyLabel(minor) {
+    var p = minor / 100;
+    return '£' + (p >= 1000 ? (Math.round(p / 100) / 10) + 'K' : p.toLocaleString('en-GB', { maximumFractionDigits: 0 }));
+  }
+
+  // The two views of this panel: what each one stacks, its legend and its note.
+  var PER = {
+    hours: {
+      series: [['card', 'var(--c-card)', 'Card'], ['gift', 'var(--c-gift)', 'Gift voucher'],
+               ['voucher', 'var(--c-voucher)', 'Free code or free minutes'], ['none', 'var(--c-none)', 'No payment']],
+      note: 'Time bought, so a 15-minute session counts a quarter of an hour; extensions add theirs. A session with no payment counts its time on the board.'
+    },
+    money: {
+      series: [['card', 'var(--c-card)', 'Card sessions'], ['giftSold', 'var(--c-gift)', 'Gift vouchers sold']],
+      note: 'A gift voucher\'s money goes in on the day it was bought. The ring marks what was played that day, so sales and use sit side by side without counting the money twice. Private hire is in Takings, not here.'
+    }
+  };
 
   function renderPerDay(rows) {
     var box = $('per-chart');
     box.replaceChildren();
+    var mode = state.per === 'money' ? 'money' : 'hours';
+    var view = PER[mode];
     var hourly = state.range === 'today';
-    $('per-title').textContent = hourly ? 'Hours by hour started' + zone(new Date()) : 'Hours per day';
-    if (!rows.length) { box.append(h('div', { class: 'empty', text: 'No sessions in this period.' })); return; }
+    document.querySelectorAll('.seg button[data-per]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.per === mode));
+    });
+    $('per-title').textContent = (mode === 'money' ? 'Money ' : 'Hours ') + (hourly ? 'by hour' + (mode === 'money' ? '' : ' started') + zone(new Date()) : 'per day');
+    $('per-note').textContent = view.note;
+    $('per-legend').replaceChildren.apply($('per-legend'), view.series.map(function (o) {
+      return h('span', null, h('i', { class: 'sw ' + (o[0] === 'giftSold' ? 'gift' : o[0]) }), o[2]);
+    }).concat(mode === 'money' ? [h('span', null, h('i', { class: 'sw ring' }), 'Gift vouchers played (not added again)')] : []));
+
+    var gifts = mode === 'money' ? (visibleGifts() || []) : [];
+    var start0 = state.from;
+    var giftsIn = gifts.filter(function (g) {
+      return (!start0 || new Date(g.soldAt) >= start0) || (g.playedAt && (!start0 || new Date(g.playedAt) >= start0));
+    });
+    if (!rows.length && !giftsIn.length) { box.append(h('div', { class: 'empty', text: 'No sessions in this period.' })); return; }
 
     // Buckets: every day (or hour) in the period, empty ones included.
     var buckets = [], index = {};
-    function add(key, label, longLabel) { index[key] = buckets.length; buckets.push({ key: key, label: label, long: longLabel, card: 0, voucher: 0, none: 0, sessions: 0, money: 0, cur: 'GBP' }); }
+    function add(key, label, longLabel) {
+      index[key] = buckets.length;
+      buckets.push({ key: key, label: label, long: longLabel, card: 0, gift: 0, voucher: 0, none: 0, sessions: 0, money: 0, cur: 'GBP',
+                     giftSold: 0, giftSoldN: 0, giftPlayed: 0, giftPlayedN: 0 });
+    }
+    var instants = rows.map(function (r) { return r.start; });
+    giftsIn.forEach(function (g) {
+      if (!start0 || new Date(g.soldAt) >= start0) instants.push(new Date(g.soldAt));
+      if (g.playedAt && (!start0 || new Date(g.playedAt) >= start0)) instants.push(new Date(g.playedAt));
+    });
     if (hourly) {
       var firstHour = 10, lastHour = 23;
-      rows.forEach(function (r) { var hh = +fmtHour.format(r.start); firstHour = Math.min(firstHour, hh); lastHour = Math.max(lastHour, hh); });
+      instants.forEach(function (d) { var hh = +fmtHour.format(d); firstHour = Math.min(firstHour, hh); lastHour = Math.max(lastHour, hh); });
       for (var hh = firstHour; hh <= lastHour; hh++) add(String(hh), String(hh).padStart(2, '0'), String(hh).padStart(2, '0') + ':00–' + String(hh + 1).padStart(2, '0') + ':00' + zone(new Date()));
     } else {
-      var start = state.from || londonMidnight(rows.reduce(function (m, r) { return r.start < m ? r.start : m; }, rows[0].start));
+      var start = state.from || londonMidnight(instants.reduce(function (m, d) { return d < m ? d : m; }, instants[0]));
       var end = new Date();
       for (var d = new Date(start.getTime() + 12 * 3600e3); d <= new Date(end.getTime() + 12 * 3600e3); d = new Date(d.getTime() + 864e5)) {
         var k = dayKey(d);
         if (index[k] == null) add(k, fmtShort.format(d), day(d));
       }
     }
+    function bucketAt(when) { return buckets[index[hourly ? String(+fmtHour.format(when)) : dayKey(when)]]; }
     rows.forEach(function (r) {
-      var k = hourly ? String(+fmtHour.format(r.start)) : dayKey(r.start);
-      var b = buckets[index[k]];
+      var b = bucketAt(r.start);
       if (!b) return;
       var m = minutesBy(r);
-      b.card += m.card; b.voucher += m.voucher; b.none += m.none;
+      b.card += m.card; b.gift += m.gift; b.voucher += m.voucher; b.none += m.none;
       b.sessions++; b.money += r.cardMinor; b.cur = r.currency || b.cur;
     });
+    giftsIn.forEach(function (g) {
+      var bs = (!start0 || new Date(g.soldAt) >= start0) && bucketAt(new Date(g.soldAt));
+      if (bs) { bs.giftSold += g.priceMinor || 0; bs.giftSoldN++; }
+      var bp = g.playedAt && (!start0 || new Date(g.playedAt) >= start0) && bucketAt(new Date(g.playedAt));
+      if (bp) { bp.giftPlayed += g.priceMinor || 0; bp.giftPlayedN++; }
+    });
+    // The money view stacks card takings (as the tooltip's "Card takings") and gifts sold.
+    buckets.forEach(function (b) { b.cardMoney = b.money; });
+    var keyOf = mode === 'money' ? { card: 'cardMoney', giftSold: 'giftSold' } : null;
+    function val(b, k) { return b[keyOf ? keyOf[k] : k]; }
 
-    // Minutes throughout; the axis reads in hours.
-    var W = Math.max(280, box.clientWidth), H = 220, padL = 36, padB = 24, padT = 8;
+    var W = Math.max(280, box.clientWidth), H = 220, padL = mode === 'money' ? 44 : 36, padB = 24, padT = 8;
     var plotW = W - padL, plotH = H - padB - padT;
-    var maxV = Math.max(60, Math.max.apply(null, buckets.map(function (b) { return b.card + b.voucher + b.none; })));
-    var step = [15, 30, 60, 120, 180, 300, 600, 1200, 3000, 6000].filter(function (st) { return maxV / st <= 5; })[0] || Math.ceil(maxV / 5 / 6000) * 6000;
-    var top = Math.ceil(maxV / step) * step;
+    var totals = buckets.map(function (b) {
+      var t = view.series.reduce(function (s2, o) { return s2 + val(b, o[0]); }, 0);
+      return mode === 'money' ? Math.max(t, b.giftPlayed) : t;
+    });
+    var maxV, step, top;
+    if (mode === 'money') {
+      maxV = Math.max(2000, Math.max.apply(null, totals));
+      step = [1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000, 200000, 500000].filter(function (st) { return maxV / st <= 5; })[0] || Math.ceil(maxV / 5 / 100000) * 100000;
+    } else {
+      maxV = Math.max(60, Math.max.apply(null, totals));
+      step = [15, 30, 60, 120, 180, 300, 600, 1200, 3000, 6000].filter(function (st) { return maxV / st <= 5; })[0] || Math.ceil(maxV / 5 / 6000) * 6000;
+    }
+    top = Math.ceil(maxV / step) * step;
     var y = function (v) { return padT + plotH - (v / top) * plotH; };
-    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img', 'aria-label': 'Hours of play ' + (hourly ? 'by hour started' : 'per day') });
+    var svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, height: H, role: 'img',
+      'aria-label': (mode === 'money' ? 'Money: card sessions and gift vouchers sold, gift vouchers played as rings, ' : 'Hours of play ') + (hourly ? 'by hour' : 'per day') });
     for (var v = 0; v <= top; v += step) {
       svg.append(s('line', { x1: padL, x2: W, y1: y(v), y2: y(v), stroke: 'var(--grid)', 'stroke-width': 1 }));
-      var tl = s('text', { x: padL - 8, y: y(v) + 4, 'text-anchor': 'end' }); tl.textContent = hoursLabel(v); svg.append(tl);
+      var tl = s('text', { x: padL - 8, y: y(v) + 4, 'text-anchor': 'end' }); tl.textContent = mode === 'money' ? moneyLabel(v) : hoursLabel(v); svg.append(tl);
     }
     var band = plotW / buckets.length;
     var bw = Math.max(3, Math.min(24, band * 0.62));
     var labelEvery = Math.ceil(buckets.length / Math.max(1, Math.floor(plotW / 52)));
-    var ORDER = [['card', 'var(--c-card)'], ['voucher', 'var(--c-voucher)'], ['none', 'var(--c-none)']];
     buckets.forEach(function (b, i) {
       var cx = padL + band * i + band / 2;
       var x0 = cx - bw / 2, acc = 0;
-      var total = b.card + b.voucher + b.none;
-      var segs = ORDER.filter(function (o) { return b[o[0]] > 0; });
+      var segs = view.series.filter(function (o) { return val(b, o[0]) > 0; });
       segs.forEach(function (o, si) {
-        var v0 = acc, v1 = acc + b[o[0]]; acc = v1;
+        var v0 = acc, v1 = acc + val(b, o[0]); acc = v1;
         var yTop = y(v1), yBot = y(v0);
         if (si > 0) yBot -= 2;                       // 2px surface gap between segments
         var hgt = Math.max(1, yBot - yTop);
@@ -837,13 +969,26 @@ select, .small {
           'V' + yBot + 'Z';
         svg.append(s('path', { d: d, fill: o[1] }));
       });
+      if (mode === 'money' && b.giftPlayed > 0) {
+        svg.append(s('circle', { cx: cx, cy: y(b.giftPlayed), r: Math.max(3.5, Math.min(5.5, bw / 2)), fill: 'var(--ink-2)', stroke: 'var(--c-gift-ring)', 'stroke-width': 2.5 }));
+      }
       if (i % labelEvery === 0) {
         var xl = s('text', { x: cx, y: H - 6, 'text-anchor': 'middle' }); xl.textContent = b.label; svg.append(xl);
       }
       var hit = s('rect', { x: padL + band * i, y: padT, width: band, height: plotH, fill: 'transparent' });
       hit.addEventListener('mousemove', function (e) {
+        if (mode === 'money') {
+          var lines = [];
+          if (b.cardMoney) lines.push({ sw: 'card', label: 'Card sessions', value: money(b.cardMoney, b.cur) });
+          if (b.giftSold) lines.push({ sw: 'gift', label: 'Gift vouchers sold (' + b.giftSoldN + ')', value: money(b.giftSold) });
+          if (b.cardMoney || b.giftSold) lines.push({ label: 'Total', value: money(b.cardMoney + b.giftSold, b.cur) });
+          if (b.giftPlayed) lines.push({ sw: 'ring', label: 'Gift vouchers played (' + b.giftPlayedN + '), not added', value: money(b.giftPlayed) });
+          tipShow(e, b.long, lines.length ? lines : [{ label: 'No money in', value: '' }]);
+          return;
+        }
+        var total = b.card + b.gift + b.voucher + b.none;
         tipShow(e, b.long, [
-          ['card', 'Card', b.card], ['voucher', 'Voucher or free minutes', b.voucher], ['none', 'No payment (on the board)', b.none]
+          ['card', 'Card', b.card], ['gift', 'Gift voucher', b.gift], ['voucher', 'Free code or free minutes', b.voucher], ['none', 'No payment (on the board)', b.none]
         ].filter(function (q) { return q[2]; }).map(function (q) { return { sw: q[0], label: q[1], value: mins(q[2]) }; })
           .concat(b.sessions ? [{ label: 'Total', value: mins(total) }, { label: 'Sessions', value: b.sessions }, { label: 'Card takings', value: money(b.money, b.cur) }]
                              : [{ label: 'No sessions', value: '' }]));
@@ -997,11 +1142,17 @@ select, .small {
 
   // Time nobody paid money for: a voucher, or free minutes earned by players' emails (26 Nov 2026).
   function freeTime(paidVia) { return paidVia === 'voucher' || paidVia === 'free'; }
+  // A gift voucher bought on the gift page (18 Dec 2026): paid_via 'voucher' like a free code,
+  // told apart by its batch's purpose. Its money is counted on the day it was sold.
+  function isGift(a) { return !!(a && a.paidVia === 'voucher' && a.voucher && a.voucher.gift); }
+  // The swatch for one activation: card, gift, or free (voucher / free minutes).
+  function actSw(a) { return isGift(a) ? 'gift' : freeTime(a.paidVia) ? 'voucher' : 'card'; }
 
   // What one activation was, in a few words.
   function actLabel(a) {
     if (a.privateEvent) return 'Private event · ' + mins(a.minutes);
     if (a.kind === 'new' && a.paidVia === 'free') return 'Free minutes · ' + mins(a.minutes);
+    if (a.kind === 'new' && isGift(a)) return 'Gift voucher · ' + mins(a.minutes);
     if (a.kind === 'new') return a.paidVia === 'voucher' ? 'Voucher · ' + mins(a.minutes) : 'Card · ' + mins(a.minutes);
     if (a.kind === 'ext') return '+' + mins(a.minutes) + ' · ' + (a.paidVia === 'voucher' ? 'voucher' : 'card');
     if (a.kind === 'join') return '+' + plural(a.players, 'player') + ' joined · ' + (a.paidVia === 'voucher' ? 'voucher' : 'card');
@@ -1039,7 +1190,7 @@ select, .small {
     var acts = r.activations || [];
 
     var chips = acts.map(function (a) {
-      return h('span', { class: 'chip' }, h('i', { class: 'sw ' + (freeTime(a.paidVia) ? 'voucher' : 'card') }), actLabel(a));
+      return h('span', { class: 'chip' }, h('i', { class: 'sw ' + actSw(a) }), actLabel(a));
     });
     if (!acts.length) chips.push(h('span', { class: 'chip' }, h('i', { class: 'sw none' }), 'No payment on record'));
     if (r.clipsEmailsSent) chips.push(clipsChip(r));
@@ -1347,10 +1498,16 @@ select, .small {
     load();
   }
 
-  document.querySelectorAll('.seg button').forEach(function (b) {
+  document.querySelectorAll('.seg button[data-range]').forEach(function (b) {
     b.addEventListener('click', function () {
       if (state.range === b.dataset.range) return;
       state.range = b.dataset.range; state.shown = PAGE; savePrefs(); render(); load();
+    });
+  });
+  document.querySelectorAll('.seg button[data-per]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (state.per === b.dataset.per) return;
+      state.per = b.dataset.per; savePrefs(); renderPerDay(visible());
     });
   });
   $('venue').addEventListener('change', function () { state.venue = this.value; state.shown = PAGE; savePrefs(); render(); });
@@ -1369,7 +1526,7 @@ select, .small {
   var lastW = 0;
   window.addEventListener('resize', function () {
     var w = $('per-chart').clientWidth;
-    if (state.rows.length && Math.abs(w - lastW) > 8) { lastW = w; renderPerDay(visible()); }
+    if (state.loadedAt && Math.abs(w - lastW) > 8) { lastW = w; renderPerDay(visible()); renderGifts(); }
   });
 
   // An error coming back from Google or Supabase lands in the address bar.

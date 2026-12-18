@@ -136,6 +136,7 @@ signature first, figures second.
 | `dashboard/growth/index.html` | what brings groups in: new groups per week per pub stacked by source, campaign markers, source table (paid, extended, cost per paying group), free-first-go conversion, heard-from board vs phone, QR/link counts, and the campaigns list the team edits (pinpointe-supabase 20261211120000) |
 | `dashboard/growth/mock.js` | made-up campaigns and link counts for that page; sessions come from `dashboard/mock.js` (`/dashboard/growth/?mock`) |
 | `dashboard/zone.js` | `gmt(date, zone)` → `(GMT+1)`: the offset every dashboard time is labelled with, worked out for that moment and that page's zone |
+| `dashboard/gifts.js` | Gift vouchers sold vs played on the sessions and growth pages: loads `dashboard_gift_sales`, the period's totals (sold, played, not played yet) and the running-totals chart, so both pages show the same numbers |
 | `dashboard/insiders.js` | The "Leave out" choice on the sessions and growth pages: drops sessions paid with Brian Howe's cards, or any Howe's (`dashboard_insider_payments`; cards learned from Stripe by the `insider-cards` function) |
 | `dashboard/ambassadors/mock.js` | made-up ambassadors for walking that page on a laptop (`/dashboard/ambassadors/?mock`, `&as=outsider`) |
 | `notebook.html` | Ezra's notebook for Murder at Last Orders: the case so far, private crosses on suspects, and the table's WHO / HOW / WHY vote. Polls the `mystery-notebook` Edge Function with the board's signed `note` code; no account, no typed text |

@@ -165,6 +165,32 @@
     r.heardVia = r.heardFrom ? (rnd() < 0.4 ? 'phone' : 'board') : null;
     r.returning = r.uploaded ? rnd() < 0.15 : null;
   });
+  // Gift vouchers (18 Dec 2026): bought on the gift page days before, played on the board as a
+  // voucher whose batch is a gift. Some voucher sessions become gift plays; more gifts are sold
+  // and not played yet; the odd one is a test.
+  var gifts = [], giftN = 0;
+  function giftOrder(loc, minutes, soldAt, playedAt, isTest) {
+    giftN++;
+    gifts.push({ id: 'mock-gift-' + giftN, locationId: loc, venue: loc === 'mock-rs' ? 'The Rising Sun' : 'Oxford Arms board 1 (PC2)',
+      minutes: minutes, priceMinor: minutes === 60 ? 2000 : 1200, currency: 'GBP', isTest: !!isTest,
+      soldAt: soldAt.toISOString(), playedAt: playedAt ? playedAt.toISOString() : null, expiresAt: null });
+  }
+  rows.forEach(function (r) {
+    var a = (r.activations || [])[0];
+    if (!a || a.paidVia !== 'voucher' || !a.voucher || rnd() < 0.6) return;
+    var m = rnd() < 0.5 ? 30 : 60;
+    a.minutes = m; a.priceMinor = a.players * m / 60 * 1000;
+    a.voucher = { hint: pick(HINTS), batch: 'Gift voucher, ' + m + ' min (' + (10000000 + giftN).toString(16) + ')', maxMinutes: m, purpose: 'gift', gift: true };
+    var played = new Date(a.at);
+    giftOrder(r.locationId, m, new Date(played.getTime() - (1 + Math.floor(rnd() * 9)) * 864e5 - Math.floor(rnd() * 8) * 3600e3), played, r.isTest);
+    if (r.source && r.source.kind === 'voucher') r.source.label = a.voucher.batch;
+  });
+  for (var gk = 0; gk < 12; gk++) {
+    var soldAt = new Date(now - Math.floor(rnd() * 26) * 864e5 - Math.floor(rnd() * 10) * 3600e3);
+    giftOrder(rnd() < 0.75 ? 'mock-rs' : 'mock-oa', rnd() < 0.5 ? 30 : 60, soldAt, null, gk === 11);
+  }
+  gifts.sort(function (a, b) { return a.soldAt < b.soldAt ? -1 : 1; });
+
   rows.sort(function (a, b) { return b.startedAt < a.startedAt ? -1 : 1; });
 
   window.DASHBOARD_MOCK = {
@@ -195,6 +221,12 @@
         });
       });
       return { payments: out, unchecked: 3 };
+    },
+    // dashboard_gift_sales: every gift sold or played since `from`.
+    gifts: function (from) {
+      return JSON.parse(JSON.stringify(gifts.filter(function (g) {
+        return !from || new Date(g.soldAt) >= from || (g.playedAt && new Date(g.playedAt) >= from);
+      })));
     },
     events: function (from) {
       return JSON.parse(JSON.stringify(events.filter(function (e) { return !from || new Date(e.startsAt) >= from; })));
