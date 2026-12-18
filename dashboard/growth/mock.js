@@ -57,7 +57,8 @@
                   { adId: '120210000000001', ad: 'Free first go reel', adset: 'Epsom 18-45', campaign: 'Groups December', locationId: null,
                     firstDay: day(-6), lastDay: day(0), impressions: 4120, linkClicks: 63, spendMinor: 2100, currency: 'GBP' },
                   { adId: '120210000000002', ad: 'Gift a game', adset: 'Epsom 25-55', campaign: 'Christmas gifts', locationId: null,
-                    firstDay: day(-4), lastDay: day(0), impressions: 2230, linkClicks: 18, spendMinor: 1400, currency: 'GBP' },
+                    firstDay: day(-4), lastDay: day(0), impressions: 2230, linkClicks: 18, spendMinor: 1400, currency: 'GBP',
+                    giftVisits: 12, giftsSold: 2, giftMinor: 3200 },
                   { adId: '120210000000003', ad: 'Winner Stays On', adset: 'Epsom 18-45', campaign: 'Groups December', locationId: null,
                     firstDay: day(-3), lastDay: day(-1), impressions: 980, linkClicks: 4, spendMinor: 500, currency: 'GBP' }
                 ] } }, error: null };
