@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#14141a">
+<meta name="theme-color" content="#17181c">
+<link rel="icon" href="groupdarts.svg">
 <title>Give a night out · GroupDarts</title>
 <meta name="description" content="Give a night out: daft games on a darts board for their whole group, at the pub you pick. Rubbish at darts? Perfect. A card to print or send, or we email it to them when you choose.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Poppins:wght@400;500;600;700&display=swap">
 <style>
 /* ---------------------------------------------------------------------------
    Give a game (12 Dec 2026; pinpointe-supabase gift-voucher and migration 20261212140000).
@@ -32,20 +33,32 @@
    gift.html#ref=<story link token>                        bought from a clips page
    gift.html?src=fb | ?utm_source=meta&utm_campaign=xmas   the campaign the link is for
    gift.html?s=<Checkout Session id>                       back from Stripe: the card
+
+   GroupDarts look (18 Dec 2026): the colours, fonts and logo of groupdarts.com (charcoal, the
+   logo's green, teal and pink, Oswald and Poppins), a "what they get" box under the heading
+   (group size, the games, walk-in, the chosen pub's address), and on phones the Pay button
+   stays at the bottom of the screen while choosing. The card (gift-card.js) is unchanged.
 --------------------------------------------------------------------------- */
 :root {
-  --ink: #14141a; --ink-2: #1b1b22; --ink-3: #24242c; --line: #2c2c34;
-  --brick: #a8433f; --brick-lit: #c0504b; --gold: #d9a441;
-  --paper: #f0f0f2; --dim: #9b9ba4; --dimmer: #74747e;
-  --display: 'Anton', 'Arial Narrow', Impact, sans-serif;
-  --body: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  /* groupdarts.com: charcoal, the logo's three arcs (green, teal, pink), the pink buttons. */
+  --ink: #1e1f23; --ink-2: #25262b; --ink-3: #2d2e34; --line: #3a3b42; --bar: #17181c;
+  --brick: #c3366a; --brick-lit: #e0507f; --gold: #d9a441; --green: #3fa88d; --teal: #52b6cf;
+  --picked: #3a2230;
+  --paper: #f3f4f6; --dim: #a9acb5; --dimmer: #80838c;
+  --display: 'Oswald', 'Arial Narrow', Impact, sans-serif;
+  --body: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-body { margin: 0; background: linear-gradient(168deg, #17171d 0%, #101015 100%); background-attachment: fixed;
+body { margin: 0; background: var(--ink);
   color: var(--paper); font-family: var(--body); font-size: 17px; line-height: 1.5; -webkit-text-size-adjust: 100%; }
 .wrap { max-width: 32rem; margin: 0 auto; padding: 1.25rem 1rem calc(3rem + env(safe-area-inset-bottom)); }
-.brand { font-family: var(--display); letter-spacing: .12em; font-size: .85rem; color: var(--brick-lit); text-transform: uppercase; margin: 0 0 1rem; }
-h1, .display { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 0 1.4rem; padding-bottom: .9rem; border-bottom: 1px solid var(--line); }
+.brand a { display: block; line-height: 0; }
+.brand img { height: 30px; width: auto; }
+.brand .back { font-size: .85rem; color: var(--dim); text-decoration: none; }
+.brand .back:hover { color: var(--paper); }
+h1, .display { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .005em; }
+h1 em { font-style: normal; color: var(--green); }
 h1 { font-size: clamp(2.6rem, 13vw, 3.8rem); line-height: .95; margin: 0 0 .7rem; }
 p { margin: 0 0 .8rem; }
 .muted { color: var(--dim); }
@@ -59,12 +72,13 @@ input[type=datetime-local] { color-scheme: dark; min-height: 3rem; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--brick-lit); outline-offset: 1px; }
 .lengths { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .lengths button { background: var(--ink-2); border: 2px solid var(--line); border-radius: 14px; padding: .8rem .5rem; cursor: pointer; text-align: center; color: var(--paper); font: inherit; }
-.lengths button b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.9rem; line-height: 1.05; }
+.lengths button b { display: block; font-family: var(--display); font-weight: 600; font-size: 1.9rem; line-height: 1.05; }
 .lengths button span { font-size: .85rem; color: var(--dim); }
-.lengths button[aria-pressed=true] { border-color: var(--brick-lit); background: #2a1a19; }
+.lengths button[aria-pressed=true] { border-color: var(--brick-lit); background: var(--picked); }
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .pay { margin-top: 1.4rem; width: 100%; border: 0; border-radius: 999px; padding: .95rem 1rem; font: 700 1.05rem var(--body);
-  background: var(--brick); color: var(--paper); cursor: pointer; }
+  background: var(--brick); color: #fff; cursor: pointer; }
+.pay:hover:not(:disabled) { background: var(--brick-lit); }
 .pay:disabled { opacity: .55; cursor: default; }
 .small { font-size: .8rem; color: var(--dimmer); margin-top: .9rem; }
 .error { background: #221615; border: 1px solid #5a2f2c; color: #f0a39e; border-radius: 12px; padding: .7rem .9rem; font-size: .9rem; margin-top: 1rem; }
@@ -80,7 +94,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
 .design input { position: absolute; opacity: 0; pointer-events: none; }
 .design canvas { display: block; width: 100%; height: auto; border-radius: 7px; }
 .design span { display: block; font-size: .8rem; font-weight: 600; margin-top: .35rem; color: var(--dim); }
-.design:has(input:checked) { border-color: var(--brick-lit); background: #2a1a19; }
+.design:has(input:checked) { border-color: var(--brick-lit); background: var(--picked); }
 .design:has(input:checked) span { color: var(--paper); }
 .design:has(input:focus-visible) { outline: 2px solid var(--brick-lit); outline-offset: 2px; }
 
@@ -98,14 +112,14 @@ legend.field { padding: 0; }
 .choice input:focus-visible { outline: 2px solid var(--brick-lit); outline-offset: 2px; }
 .choice b { display: block; font-size: 1rem; }
 .choice .muted { display: block; font-size: .85rem; }
-.choice:has(input:checked) { border-color: var(--brick-lit); background: #2a1a19; }
+.choice:has(input:checked) { border-color: var(--brick-lit); background: var(--picked); }
 .sub { border-left: 2px solid var(--line); margin: .2rem 0 .2rem 1.6rem; padding: .1rem 0 .4rem 1rem; }
 .sub .field:first-child { margin-top: .7rem; }
 .whens { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .when { position: relative; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 3.1rem;
   background: var(--ink-3); border: 2px solid var(--line); border-radius: 12px; padding: .45rem .5rem; font-size: .88rem; font-weight: 600; cursor: pointer; line-height: 1.25; }
 .when input { position: absolute; opacity: 0; pointer-events: none; }
-.when:has(input:checked) { border-color: var(--brick-lit); background: #2a1a19; }
+.when:has(input:checked) { border-color: var(--brick-lit); background: var(--picked); }
 .when:has(input:focus-visible) { outline: 2px solid var(--brick-lit); outline-offset: 2px; }
 .hint { font-size: .8rem; color: var(--dim); margin: .35rem 0 0; }
 .field-error { font-size: .82rem; color: #f0a39e; margin: .35rem 0 0; }
@@ -114,14 +128,40 @@ legend.field { padding: 0; }
 .preview canvas { display: block; width: 100%; max-width: 22rem; height: auto; margin: 0 auto; filter: drop-shadow(0 14px 30px rgba(0,0,0,.45)); }
 .preview .caption { text-align: center; font-size: .85rem; color: var(--dim); margin: .7rem 0 0; }
 
+/* What they get: the night out the voucher buys, before any choosing. */
+.gets { background: var(--ink-2); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; margin: 1.1rem 0 .4rem; }
+.gets h2 { font-family: var(--display); font-weight: 600; text-transform: uppercase; font-size: 1.15rem; letter-spacing: .02em; margin: 0 0 .6rem; color: var(--teal); }
+.gets ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .55rem; }
+.gets li { position: relative; padding-left: 1.6rem; font-size: .95rem; line-height: 1.45; }
+.gets li::before { content: ''; position: absolute; left: 0; top: .42rem; width: .7rem; height: .7rem; border-radius: 50%; border: 3px solid var(--green); }
+.gets li:nth-child(2)::before { border-color: var(--teal); }
+.gets li:nth-child(3)::before { border-color: var(--brick-lit); }
+.gets b { font-weight: 600; }
+.gets a { color: var(--teal); }
+.gets .where { color: var(--dim); }
+
+/* Phones: the Pay button stays at the bottom of the screen while choosing. */
+@media (max-width: 899.98px) {
+  body.choosing .wrap { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+  .paybox { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: rgba(23, 24, 28, .97);
+    border-top: 1px solid var(--line); padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 24px rgba(0, 0, 0, .35); }
+  .paybox > * { max-width: 32rem; margin-left: auto; margin-right: auto; }
+  .paybox .pay { margin-top: 0; }
+  .paybox .error { margin: 0 auto .6rem; }
+  .paybox .paywhat { text-align: center; font-size: .78rem; color: var(--dim); margin: .4rem auto 0; }
+}
+@media (min-width: 900px) { .paybox .paywhat { display: none; } }
+
 /* Wide screens: the form on the left, the preview kept in view on the right. */
 @media (min-width: 900px) {
   body.choosing .wrap { max-width: 60rem; }
   body.choosing .intro { max-width: 34rem; }
-  #form { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; grid-template-areas: "fields preview" "pay preview"; column-gap: 3rem; align-items: start; }
+  #form { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; grid-template-areas: "fields preview" "pay preview" "info preview"; column-gap: 3rem; align-items: start; }
   .fields { grid-area: fields; }
   .preview { grid-area: preview; position: sticky; top: 1.2rem; margin-top: 1.1rem; }
   .paybox { grid-area: pay; }
+  .payinfo { grid-area: info; }
 }
 
 /* The card after paying */
@@ -129,7 +169,7 @@ legend.field { padding: 0; }
 .cardbox canvas { display: block; width: 100%; height: auto; filter: drop-shadow(0 14px 34px rgba(0,0,0,.5)); }
 #card-print { display: none; }
 .status { background: var(--ink-2); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 12px; padding: .7rem .9rem; font-size: .95rem; margin: .4rem 0 0; }
-.status.sent { border-left-color: #4fae7b; }
+.status.sent { border-left-color: var(--green); }
 .status.failed { border-left-color: var(--brick-lit); background: #221615; color: #f0a39e; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .btn { border: 1px solid var(--line); background: var(--ink-3); color: var(--paper); border-radius: 999px; padding: .7rem 1rem;
@@ -153,15 +193,27 @@ legend.field { padding: 0; }
 </head>
 <body>
 <div class="wrap">
-  <p class="brand noprint">GroupDarts</p>
+  <header class="brand noprint">
+    <a href="https://groupdarts.com/" aria-label="GroupDarts home"><img src="groupdarts.svg" alt="GroupDarts" width="180" height="30"></a>
+    <a class="back" href="https://groupdarts.com/games">See the games</a>
+  </header>
 
   <div id="loading"><div class="spinner" aria-hidden="true"></div><p class="center muted" id="loading-text">One moment…</p></div>
 
   <!-- Choosing -->
   <main id="choose" class="hidden">
     <div class="intro">
-      <h1>Give a night out</h1>
+      <h1>Give a <em>night out</em></h1>
       <p class="muted">Daft games on a darts board for their whole group, at the pub you pick. Rubbish at darts? Perfect. We can email it to them when you choose, or you give them the card yourself.</p>
+      <section class="gets" aria-labelledby="gets-h">
+        <h2 id="gets-h">What they get</h2>
+        <ul>
+          <li><b>Their whole group plays</b> on one code, for the time on the card. The games suit two to eight people, and nobody needs to be good: cameras keep the score.</li>
+          <li><b>13 games</b>, from proper 501 to <a href="https://groupdarts.com/games" target="_blank" rel="noopener">a pub quiz and a murder mystery</a>. Each takes about a minute to learn.</li>
+          <li><b>No booking.</b> They walk in at <span id="gets-pub">the pub</span><span class="where" id="gets-where"></span> and tap the screen. The code doesn’t expire.</li>
+          <li><b>Their best throws, clipped</b> and emailed to everyone who leaves an email at the board.</li>
+        </ul>
+      </section>
     </div>
 
     <form id="form" novalidate>
@@ -221,10 +273,11 @@ legend.field { padding: 0; }
       </div>
 
       <div class="paybox">
-        <button type="submit" class="pay" id="pay" disabled>Pay by card</button>
-        <p class="small">You pay on Stripe’s secure page. The code comes to the email you give there too, straight away. One session for the whole group, up to the time on the card. The code doesn’t expire.</p>
         <div id="error" class="error hidden" role="alert"></div>
+        <button type="submit" class="pay" id="pay" disabled>Pay by card</button>
+        <p class="paywhat" id="paywhat" aria-hidden="true"></p>
       </div>
+      <p class="small payinfo">You pay on Stripe’s secure page. The code comes to the email you give there too, straight away. One session for the whole group, up to the time on the card. The code doesn’t expire.</p>
     </form>
   </main>
 
@@ -367,6 +420,14 @@ legend.field { padding: 0; }
   // ?pub= is a location id, or the pub's page name on groupdarts.com (rising-sun, metropolis).
   function slugOf(name) { return String(name || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
   function pubOf(id) { return venues.filter(function (v) { return v.locationId === id || (id && slugOf(v.venue) === id); })[0] || null; }
+  // Where each pub is, as groupdarts.com gives it (keyed by the pub's page name).
+  var WHERE = { 'metropolis': '1 Derby Square, Epsom KT19 8AG', 'rising-sun': 'Epsom, Surrey' };
+  function drawPub() {
+    var v = pubOf(chosen.pub);
+    $('gets-pub').textContent = v ? v.venue : 'the pub';
+    var w = v ? WHERE[slugOf(v.venue).replace(/-epsom$/, '')] : '';
+    $('gets-where').textContent = w ? ' (' + w + ')' : '';
+  }
 
   function drawLengths() {
     var v = pubOf(chosen.pub);
@@ -386,6 +447,8 @@ legend.field { padding: 0; }
     var price = v && v.lengths.filter(function (l) { return l.minutes === chosen.minutes; })[0];
     $('pay').disabled = !price;
     $('pay').textContent = price ? 'Pay ' + money(price.priceMinor, v.currency) + ' by card' : 'Pick how long';
+    $('paywhat').textContent = price ? price.minutes + ' minutes at ' + v.venue + ' for their whole group' : '';
+    drawPub();
     preview();
   }
 
