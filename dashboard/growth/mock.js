@@ -6,14 +6,14 @@
   'use strict';
   function day(offset) { var d = new Date(Date.now() + offset * 864e5); return d.toISOString().slice(0, 10); }
   var n = 0;
-  function camp(name, channel, feeds, ids, start, end, cost, note, stage) {
+  function camp(name, channel, feeds, ids, start, end, cost, note, stage, reach) {
     n++;
     return { id: 'mock-camp-' + n, name: name, channel: channel, feeds: feeds, locationIds: ids, startsOn: start, endsOn: end,
-             costMinor: cost, note: note, stage: stage || null, updatedAt: new Date().toISOString(), updatedBy: 'seed' };
+             costMinor: cost, note: note, stage: stage || null, reach: reach || null, updatedAt: new Date().toISOString(), updatedBy: 'seed' };
   }
   var campaigns = [
     camp('Staff codes and cards out', 'staff', 'staff', ['mock-rs'], day(-24), null, 0, 'Staff earn £2 per new paying group.', 'come'),
-    camp('EPSOM leaflets (500 A5)', 'print', 'leaflet', [], day(-21), null, 6448, 'Vistaprint: leaflets + delivery.', 'hear'),
+    camp('EPSOM leaflets (500 A5)', 'print', 'leaflet', [], day(-21), null, 6448, 'Vistaprint: leaflets + delivery.', 'hear', 500),
     camp('Press release', 'press', null, [], day(-18), null, 0, null, 'hear'),
     camp('Post 1: launch reel', 'social', 'heard:social', ['mock-rs'], day(-17), null, 0, null, 'hear'),
     camp('Post 2', 'social', 'heard:social', ['mock-rs'], day(-15), null, 0, null, 'hear'),
@@ -38,7 +38,16 @@
     rpc: function (name, args) {
       if (name === 'dashboard_growth') {
         return { data: { ok: true, campaigns: JSON.parse(JSON.stringify(campaigns)), linkHits: hits, queue: queue,
-          venues: [{ locationId: 'mock-rs', name: 'The Rising Sun' }, { locationId: 'mock-oa', name: 'Oxford Arms' }] }, error: null };
+          venues: [{ locationId: 'mock-rs', name: 'The Rising Sun' }, { locationId: 'mock-oa', name: 'Oxford Arms' }],
+          // Heard of us (18 Dec 2026): made-up Meta reach. ?mock&meta=none: no token yet.
+          metaAds: /[?&]meta=none/.test(location.search)
+            ? { lastRun: { at: new Date().toISOString(), outcome: 'no_token', detail: 'META_ADS_TOKEN is not set' }, lastOk: null, periods: [], daily: [] }
+            : { lastRun: { at: new Date().toISOString(), outcome: 'ok', detail: 'mock' }, lastOk: new Date().toISOString(),
+                periods: ['8w', '13w', 'all'].reduce(function (a, p) {
+                  return a.concat([{ period: p, locationId: null, since: day(-9), until: day(0), reach: 2140, impressions: 3870 },
+                                   { period: p, locationId: 'mock-rs', since: day(-9), until: day(0), reach: 610, impressions: 900 }]);
+                }, []),
+                daily: [] } }, error: null };
       }
       if (name === 'dashboard_clips_page') {
         // Made-up clips-page counts, week by week (Mondays), for the two mock pubs.
@@ -84,6 +93,7 @@
         c.name = args.p_name; c.channel = args.p_channel; c.feeds = args.p_feeds; c.locationIds = args.p_location_ids || [];
         c.startsOn = args.p_starts_on; c.endsOn = args.p_ends_on; c.costMinor = args.p_cost_minor; c.note = args.p_note;
         if (args.p_stage != null) c.stage = args.p_stage || null;
+        if (args.p_reach != null) c.reach = args.p_reach || null;
         c.updatedBy = 'someone@hawktivity.com';
         return { data: { ok: true, campaign: JSON.parse(JSON.stringify(c)) }, error: null };
       }

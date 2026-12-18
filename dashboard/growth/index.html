@@ -228,7 +228,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       <div class="panel-head"><h2>The funnel, and what we're doing at each step</h2><span class="note" id="funnel-period"></span></div>
       <div class="funnel" id="funnel"></div>
       <p class="unplaced" id="unplaced" hidden></p>
-      <p class="note">Each step counts groups (private events left out). Came and played: new groups on the board. Paid: a card payment, or a package code bought from the pub. Played longer: paying groups that bought more time. Left an email: groups whose clips were emailed, so we can ask them back. Came back: groups with an adult seen on an earlier session. Heard of us can't be counted. Looked us up counts QR scans and tagged links (from 12 Dec) and queue joins; those aren't groups, so there is no rate into Came and played. Beside each step: the initiatives aimed at it, and the groups from the source each one feeds since it started. Small numbers: read them as a direction, not a proof.</p>
+      <p class="note">Each step counts groups (private events left out). Came and played: new groups on the board. Paid: a card payment, or a package code bought from the pub. Played longer: paying groups that bought more time. Left an email: groups whose clips were emailed, so we can ask them back. Came back: groups with an adult seen on an earlier session. Heard of us: people our Meta ads reached in the period (Meta's own count, each person once over the whole period) plus the "Reached" typed on campaigns running in the period (posters, flyers); someone who saw an ad and a flyer is counted twice, so read it as a rough size. Ad clicks are in Looked us up (?src=meta). Looked us up counts QR scans and tagged links (from 12 Dec) and queue joins; those aren't groups, so there is no rate into Came and played. Beside each step: the initiatives aimed at it, and the groups from the source each one feeds since it started. Small numbers: read them as a direction, not a proof.</p>
     </section>
 
     <section class="panel">
@@ -317,6 +317,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
         <label>Started<input type="date" id="cf-start"></label>
         <label>Ended (optional)<input type="date" id="cf-end"></label>
         <label>Cost £<input type="number" id="cf-cost" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+        <label>Reached (people, optional)<input type="number" id="cf-reach" min="0" step="1" inputmode="numeric" placeholder="e.g. 500 flyers"></label>
         <fieldset class="wide" id="cf-venues"><legend>Where (none ticked = every venue)</legend></fieldset>
         <label class="wide">Note<input type="text" id="cf-note" maxlength="500"></label>
         <p class="error wide" id="cf-error" hidden></p>
@@ -665,6 +666,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var bits = [c.startsOn ? 'from ' + shortDay(c.startsOn) + (c.endsOn ? ' to ' + shortDay(c.endsOn) : '') : 'no date yet'];
     if ((c.locationIds || []).length) bits.push(c.locationIds.map(venueName).join(', '));
     if (c.costMinor) bits.push(money(c.costMinor));
+    if (c.reach) bits.push('reached ' + c.reach.toLocaleString('en-GB'));
     var res = initiativeResult(c), result;
     if (!c.feeds) result = h('div', { class: 'res', text: 'No count tied to it.' });
     else if (!res) result = h('div', { class: 'res', text: 'Counts once it has a date.' });
@@ -673,6 +675,37 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       (res.days >= 7 ? ', ' + (Math.round(res.perWeek * 10) / 10) + ' a week' : ' in ' + plural(res.days, 'day')) +
       (c.costMinor && res.paying ? ' · ' + money(Math.round(c.costMinor / res.paying)) + ' per paying group' : ''));
     return h('div', { class: 'init' }, h('div', { class: 'in', text: c.name }), h('div', { text: bits.join(' · ') }), result);
+  }
+
+  // Heard of us (18 Dec 2026): Meta ad reach over the period (dashboard_growth 'metaAds', filled
+  // daily by the meta-ads function; reach is Meta's own de-duplicated count for the whole period,
+  // never a sum of days) plus the reach typed on campaigns running in the period. n stays null
+  // (shown "not counted") while there is neither.
+  function heardOf(p) {
+    var meta = (state.growth && state.growth.metaAds) || null;
+    var today = dayKey(new Date());
+    var typed = ((state.growth && state.growth.campaigns) || []).filter(function (c) {
+      var venueOk = state.venue === 'all' || !(c.locationIds || []).length || c.locationIds.indexOf(state.venue) >= 0;
+      return c.reach > 0 && venueOk && c.startsOn && c.startsOn <= today && (!c.endsOn || !p.start || c.endsOn >= p.start);
+    });
+    var typedN = typed.reduce(function (n, c) { return n + c.reach; }, 0);
+    var row = null, metaWhy = '';
+    var counted = meta && meta.lastOk;
+    if (counted) {
+      row = (meta.periods || []).filter(function (x) {
+        return x.period === state.range && (state.venue === 'all' ? !x.locationId : x.locationId === state.venue);
+      })[0] || null;
+      if (!row && state.venue !== 'all') metaWhy = 'no Meta ad aimed at this pub alone (ads for both pubs count under both pubs)';
+    } else {
+      var run = meta && meta.lastRun;
+      metaWhy = !run ? 'Meta ads not counted yet' : run.outcome === 'no_token' ? 'Meta ads: no access key yet' : 'Meta ads: last check failed';
+    }
+    var metaN = row ? row.reach : 0;
+    var parts = [];
+    if (row) parts.push(metaN.toLocaleString('en-GB') + ' reached by Meta ads (' + row.impressions.toLocaleString('en-GB') + ' views)');
+    if (typed.length) parts.push(typedN.toLocaleString('en-GB') + ' typed on ' + typed.map(function (c) { return c.name; }).join(', '));
+    if (!row && !typed.length) return { n: null, sub: 'not counted: ' + (metaWhy || 'see what we did') + '; type "Reached" on a campaign' };
+    return { n: metaN + typedN, sub: parts.join(' + ') + (row && typed.length ? '; people can be counted twice' : '') + (metaWhy ? '; ' + metaWhy : '') };
   }
 
   function renderFunnel(g) {
@@ -686,12 +719,13 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var known = g.filter(function (r) { return r.returning != null; });
     var back = known.filter(function (r) { return r.returning; });
     var look = hits.scans + hits.tagged + q.joined;
-    var counts = { hear: null, look: look, come: come, pay: paid.length, stay: stay.length, email: emailed.length, 'return': back.length };
+    var heard = heardOf(p);
+    var counts = { hear: heard.n, look: look, come: come, pay: paid.length, stay: stay.length, email: emailed.length, 'return': back.length };
     // Bars for the group steps are a share of the groups who came; the look-up step counts scans
     // and visits, not groups, so it gets its own full-width outline rather than a comparable bar.
     var max = Math.max(1, come);
     var subs = {
-      hear: 'not counted: see what we did',
+      hear: heard.sub,
       look: plural(hits.scans, 'QR scan') + ', ' + plural(hits.tagged, 'tagged visit') + ', ' + plural(q.joined, 'queue join') +
             (state.venue === 'all' ? '' : ' (scans: both pubs)') + (hits.since ? '' : '; counting from 12 Dec'),
       come: 'new groups on the board',
@@ -726,7 +760,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     STEPS.forEach(function (st, i) {
       var k = st[0], n = counts[k], rate = rates[k];
       if (i > 0) {
-        var gap = !rate ? h('div', { class: 'f-gap' }, 'no rate', h('span', { class: 'why', text: 'nobody counts who heard of us' }))
+        var gap = !rate ? h('div', { class: 'f-gap' }, 'no rate', h('span', { class: 'why', text: heard.n == null ? 'nobody counts who heard of us' : 'reach counts people; look-ups count scans and visits' }))
           : rate.v != null
             ? h('div', { class: 'f-gap' + (k === low ? ' low' : '') }, Math.round(rate.v * 100) + '%' + (k === low ? ' · lowest' : ''), h('span', { class: 'why', text: rate.why }))
             : rate.text ? h('div', { class: 'f-gap' }, rate.text, h('span', { class: 'why', text: rate.why }))
@@ -736,6 +770,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       var bar = n == null
         ? h('div', { class: 'f-bar unmeasured', text: 'not counted' })
         : k === 'look' ? h('div', { class: 'f-bar unmeasured', text: n + ' scans, visits and queue joins: not groups' })
+        : k === 'hear' ? h('div', { class: 'f-bar unmeasured', text: n.toLocaleString('en-GB') + ' people reached: not groups' })
         : h('div', { class: 'f-bar', style: 'width:' + Math.max(1.5, 100 * n / max).toFixed(1) + '%', title: st[1] + ': ' + n });
       var list = byStep[k] || [];
       box.append(
@@ -1176,7 +1211,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       return (a.startsOn || '9999') < (b.startsOn || '9999') ? 1 : -1;
     });
     t.replaceChildren(
-      h('thead', null, h('tr', null, h('th', { text: 'What' }), h('th', { text: 'When' }), h('th', { text: 'Where' }), h('th', { text: 'Funnel step' }), h('th', { text: 'Counts toward' }), h('th', { class: 'n', text: 'Cost' }), h('th', null))),
+      h('thead', null, h('tr', null, h('th', { text: 'What' }), h('th', { text: 'When' }), h('th', { text: 'Where' }), h('th', { text: 'Funnel step' }), h('th', { text: 'Counts toward' }), h('th', { class: 'n', text: 'Reached' }), h('th', { class: 'n', text: 'Cost' }), h('th', null))),
       h('tbody', null, list.length ? list.map(function (c) {
         return h('tr', null,
           h('td', { class: 'name' }, c.name, h('span', { class: 'sub', text: (CHANNEL_NAME[c.channel] || c.channel) + (c.note ? ' · ' + c.note : '') })),
@@ -1184,11 +1219,12 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
           h('td', { text: (c.locationIds || []).length ? c.locationIds.map(venueName).join(', ') : 'Everywhere' }),
           h('td', { text: c.stage ? STEP_NAME[c.stage] || c.stage : 'not placed' }),
           h('td', { text: c.feeds ? FEEDS_NAME[c.feeds] || c.feeds : '–' }),
+          h('td', { class: 'n', text: c.reach ? c.reach.toLocaleString('en-GB') : '–' }),
           h('td', { class: 'n', text: c.costMinor ? money(c.costMinor) : '–' }),
           h('td', null, h('span', { class: 'row-actions' },
             h('button', { class: 'link', type: 'button', text: 'Edit', onclick: function () { openForm(c); } }),
             h('button', { class: 'link', type: 'button', text: 'Remove', onclick: function () { removeCampaign(c); } }))));
-      }) : [h('tr', null, h('td', { colspan: 7, class: 'name', text: 'Nothing yet.' }))]));
+      }) : [h('tr', null, h('td', { colspan: 8, class: 'name', text: 'Nothing yet.' }))]));
   }
 
   function fillSelect(sel, items) { sel.replaceChildren.apply(sel, items.map(function (x) { return h('option', { value: x[0], text: x[1] }); })); }
@@ -1213,6 +1249,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     $('cf-start').value = c ? (c.startsOn || '') : dayKey(new Date());
     $('cf-end').value = c ? (c.endsOn || '') : '';
     $('cf-cost').value = c && c.costMinor ? (c.costMinor / 100).toFixed(2) : '';
+    $('cf-reach').value = c && c.reach ? String(c.reach) : '';
     $('cf-note').value = c ? (c.note || '') : '';
     $('cf-error').hidden = true;
     $('camp-form').hidden = false;
@@ -1227,6 +1264,10 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     var costText = $('cf-cost').value.trim();
     var cost = costText ? Math.round(parseFloat(costText) * 100) : 0;
     if (!(cost >= 0)) { formError('The cost is a number of pounds, like 15 or 64.48.'); return; }
+    // Reached: people a poster or flyer run reached, typed by hand. Blank sends 0, which clears it.
+    var reachText = $('cf-reach').value.trim().replace(/,/g, '');
+    var reach = reachText ? Number(reachText) : 0;
+    if (!(reach >= 0 && reach <= 100000000 && Math.floor(reach) === reach)) { formError('Reached is a number of people, like 500.'); return; }
     var start = $('cf-start').value || null, end = $('cf-end').value || null;
     if (start && end && end < start) { formError('The end can\'t be before the start.'); return; }
     var ids = Array.prototype.filter.call($('cf-venues').querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
@@ -1234,7 +1275,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     rpc('dashboard_campaign_save', {
       p_id: state.editing ? state.editing.id : null, p_name: name, p_channel: $('cf-channel').value, p_feeds: $('cf-feeds').value || null,
       p_location_ids: ids, p_starts_on: start, p_ends_on: end, p_cost_minor: cost, p_note: $('cf-note').value.trim() || null,
-      p_stage: $('cf-stage').value
+      p_stage: $('cf-stage').value, p_reach: reach
     }).then(function (r) {
       $('cf-save').disabled = false;
       if (r.error) { formError(r.error.message || 'Could not save.'); return; }
