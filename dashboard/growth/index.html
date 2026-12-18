@@ -1158,7 +1158,8 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
   // ---- results per ad (18 Dec) ------------------------------------------------------------------
   // Meta's numbers per ad come from dashboard_growth's metaAds.adRows (already summed over the
   // period). Visits and queue joins come from links tagged src=meta-<ad id>; groups are new
-  // groups whose queue place carried that tag.
+  // groups whose queue place carried that tag. Ads that link to the gift page are counted there
+  // (giftVisits, giftsSold, giftMinor on each adRow), so Visits adds both and Gifts shows sales.
   function renderAds(g) {
     var t = $('ads-table');
     var meta = state.growth && state.growth.metaAds;
@@ -1182,15 +1183,19 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       groupsBy[id] = (groupsBy[id] || 0) + 1; cardBy[id] = (cardBy[id] || 0) + r.cardMinor;
     });
     function perOrDash(minor, n) { return n ? money(Math.round(minor / n)) : '–'; }
-    var tot = { spend: 0, imp: 0, clicks: 0, visits: 0, joins: 0, groups: 0, card: 0 };
+    var tot = { spend: 0, imp: 0, clicks: 0, visits: 0, joins: 0, groups: 0, card: 0, gifts: 0, giftMinor: 0 };
+    function giftCell(n, minor) { return n ? n + ' · ' + money(minor) : '0'; }
     var rows = ads.map(function (a) {
-      var v = visits[a.adId] || 0, j = joins[a.adId] || 0, n = groupsBy[a.adId] || 0, c = cardBy[a.adId] || 0;
+      var sv = visits[a.adId] || 0, gv = a.giftVisits || 0, v = sv + gv, j = joins[a.adId] || 0, n = groupsBy[a.adId] || 0, c = cardBy[a.adId] || 0;
+      var gs = a.giftsSold || 0, gm = a.giftMinor || 0;
       tot.spend += a.spendMinor || 0; tot.imp += a.impressions || 0; tot.clicks += a.linkClicks || 0; tot.visits += v; tot.joins += j; tot.groups += n; tot.card += c;
+      tot.gifts += gs; tot.giftMinor += gm;
       return h('tr', null,
         h('td', { class: 'name' }, a.ad || a.adId, h('span', { class: 'sub', text: [a.adset, a.campaign].filter(Boolean).join(' · ') + (a.firstDay ? ' · ran ' + shortDay(a.firstDay) + (a.lastDay && a.lastDay !== a.firstDay ? '–' + shortDay(a.lastDay) : '') : '') })),
         h('td', { class: 'n', text: money(a.spendMinor) }), h('td', { class: 'n', text: (a.impressions || 0).toLocaleString('en-GB') }),
         h('td', { class: 'n', text: String(a.linkClicks || 0) }), h('td', { class: 'n', text: perOrDash(a.spendMinor, a.linkClicks) }),
-        h('td', { class: 'n', text: String(v) }), h('td', { class: 'n', text: String(j) }), h('td', { class: 'n', text: String(n) }),
+        h('td', { class: 'n', text: String(v), title: sv + ' on groupdarts.com, ' + gv + ' on the gift page' }), h('td', { class: 'n', text: giftCell(gs, gm) }),
+        h('td', { class: 'n', text: String(j) }), h('td', { class: 'n', text: String(n) }),
         h('td', { class: 'n', text: money(c) }), h('td', { class: 'n', text: perOrDash(a.spendMinor, n) }));
     });
     // Tagged visits or groups for an ad Meta's pull doesn't list (paused before the period, say).
@@ -1201,7 +1206,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       tot.visits += v; tot.joins += j; tot.groups += n; tot.card += c;
       rows.push(h('tr', null, h('td', { class: 'name' }, 'Ad ' + id, h('span', { class: 'sub', text: meta ? 'not in Meta\'s numbers for this period' : 'no Meta numbers yet' })),
         h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: '–' }),
-        h('td', { class: 'n', text: String(v) }), h('td', { class: 'n', text: String(j) }), h('td', { class: 'n', text: String(n) }),
+        h('td', { class: 'n', text: String(v) }), h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: String(j) }), h('td', { class: 'n', text: String(n) }),
         h('td', { class: 'n', text: money(c) }), h('td', { class: 'n', text: '–' })));
     });
     var empty = !meta ? 'No Meta numbers yet. They arrive once the daily pull runs with the ad account\'s token.'
@@ -1209,12 +1214,12 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     t.replaceChildren(
       h('thead', null, h('tr', null, h('th', { text: 'Ad' }), h('th', { class: 'n', text: 'Spend' }), h('th', { class: 'n', text: 'Impressions' }),
         h('th', { class: 'n', text: 'Link clicks' }), h('th', { class: 'n', text: 'Per click' }), h('th', { class: 'n', text: 'Visits' }),
-        h('th', { class: 'n', text: 'Queue joins' }), h('th', { class: 'n', text: 'Groups' }), h('th', { class: 'n', text: 'Paid' }), h('th', { class: 'n', text: 'Per group' }))),
+        h('th', { class: 'n', text: 'Gifts sold' }), h('th', { class: 'n', text: 'Queue joins' }), h('th', { class: 'n', text: 'Groups' }), h('th', { class: 'n', text: 'Paid' }), h('th', { class: 'n', text: 'Per group' }))),
       h('tbody', null, rows.length ? rows.concat(rows.length > 1 ? [h('tr', { class: 'total' }, h('td', { text: 'All ads' }),
         h('td', { class: 'n', text: ads.length ? money(tot.spend) : '–' }), h('td', { class: 'n', text: ads.length ? tot.imp.toLocaleString('en-GB') : '–' }), h('td', { class: 'n', text: ads.length ? String(tot.clicks) : '–' }),
-        h('td', { class: 'n', text: perOrDash(tot.spend, tot.clicks) }), h('td', { class: 'n', text: String(tot.visits) }), h('td', { class: 'n', text: String(tot.joins) }),
+        h('td', { class: 'n', text: perOrDash(tot.spend, tot.clicks) }), h('td', { class: 'n', text: String(tot.visits) }), h('td', { class: 'n', text: giftCell(tot.gifts, tot.giftMinor) }), h('td', { class: 'n', text: String(tot.joins) }),
         h('td', { class: 'n', text: String(tot.groups) }), h('td', { class: 'n', text: money(tot.card) }), h('td', { class: 'n', text: ads.length ? perOrDash(tot.spend, tot.groups) : '–' }))] : [])
-        : [h('tr', null, h('td', { colspan: 10, class: 'name', text: empty }))]));
+        : [h('tr', null, h('td', { colspan: 11, class: 'name', text: empty }))]));
   }
 
   function linkName(path, src) {
