@@ -1910,4 +1910,8 @@ window.STORY_DEMO = {
             lengths: [{ minutes: 30, priceMinor: 1000 }, { minutes: 60, priceMinor: 2000 }] },
     offers: q.get('offers') === 'on' ? 'on' : 'off'
   };
+  // Give a night out (18 Dec 2026): get-story's adult and locationId. ?adult=no shows an adult in a
+  // session that had an under-18 (no gift block).
+  window.STORY_DEMO.adult = q.get('adult') !== 'no';
+  window.STORY_DEMO.locationId = 'demo-rising-sun';
 })();

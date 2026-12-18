@@ -605,6 +605,11 @@
     }
     window.lastRegistration = request;
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(request.dateOfBirth || '');
+    // &case=event: the "I'm 18 or over" tick stands in for a date of birth, as at the endpoint.
+    if (!m && request.adultConfirmed === true && scenario === 'event') {
+      return later(body({ ok: true, firstName: request.firstName, suiteName: 'Lane 1', underEighteen: false,
+                          photoKept: false, marketingConsent: request.marketingConsent === true, canRemember: false }));
+    }
     if (!m) {
       return later(body({ ok: false, reason: 'no_birth_date', message: 'Enter your date of birth.' }, 400));
     }
@@ -753,7 +758,11 @@
         players: [{ id: 101, name: 'Priya' }, { id: 102, name: 'Tom' }, { id: 103, name: 'Sam' }] }));
     }
     window.lastLateEmail = request;
-    return later(body({ ok: true, venue: 'The Rising Sun', name: 'Priya', applied: false }));
+    // Give a night out (17 Dec 2026): Priya and Tom are adults; Sam is an under-18 whose parent
+    // consented, so late-email does not say adult and the page shows no gift.
+    var picked = { 101: 'Priya', 102: 'Tom', 103: 'Sam' }[request.playerId] || 'Priya';
+    return later(body({ ok: true, venue: 'The Rising Sun', name: picked, applied: true,
+      locationId: 'b96c8db0-925a-49a7-8bec-c6d5da02255f', adult: request.playerId !== 103 }));
   };
 
   // Obvious on screen, so a mocked run is never mistaken for a real one.
