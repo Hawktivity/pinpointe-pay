@@ -16,8 +16,11 @@
   ];
   var WHO = { brian: 'Brian Howe’s cards', howes: 'the Howes’ cards' };
 
-  function mode() {
-    try { var v = localStorage.getItem(KEY) || ''; return WHO[v] ? v : ''; } catch (e) { return ''; }
+  // The saved choice. With none saved yet, the page's own default (the growth page leaves out all
+  // the Howes' cards; the sessions page shows everyone). Choosing Everyone is saved too, so it sticks.
+  function mode(def) {
+    var fallback = WHO[def] ? def : '';
+    try { var v = localStorage.getItem(KEY); return v == null ? fallback : (WHO[v] ? v : ''); } catch (e) { return fallback; }
   }
 
   window.insiders = {
@@ -25,14 +28,14 @@
     setMode: function (v) { try { localStorage.setItem(KEY, WHO[v] ? v : ''); } catch (e) {} },
 
     // Fill a <select> with the three choices, showing the saved one.
-    fill: function (select) {
+    fill: function (select, def) {
       select.textContent = '';
       CHOICES.forEach(function (c) {
         var o = document.createElement('option');
         o.value = c[0]; o.textContent = c[1];
         select.appendChild(o);
       });
-      select.value = mode();
+      select.value = mode(def);
     },
 
     // { byCheckout: { cs_...: 'brian' | 'howe' }, unchecked: n }, or an empty list on failure
