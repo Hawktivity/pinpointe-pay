@@ -202,6 +202,9 @@ button { font: inherit; color: inherit; }
 .prices a { flex: 1; text-align: center; text-decoration: none; background: var(--ink-3); border: 1px solid var(--line); border-radius: 12px; padding: .6rem .4rem; }
 .prices b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.5rem; line-height: 1.1; }
 .prices span { font-size: .8rem; color: var(--dim); }
+/* Give a night out (18 Dec 2026): the same gift card as the join and clips pages. */
+.deal.gift { border-left: 3px solid #d9a441; }
+.deal.gift .btn { background: #d9a441; border-color: #d9a441; color: #1a1206; font-size: .95rem; padding: .7rem 1.2rem; margin-top: .3rem; }
 .offers-form label { display: flex; gap: .6rem; align-items: flex-start; font-size: .9rem; margin: .3rem 0 .8rem; cursor: pointer; }
 .offers-form input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; accent-color: var(--brick-lit); flex: none; }
 .small { font-size: .78rem; color: var(--dimmer); margin: .7rem 0 0; }
@@ -369,11 +372,13 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
       <p class="small" id="rematch-small"></p>
     </div>
 
-    <div id="gift" class="deal hidden">
-      <div class="display">Give a game</div>
-      <p id="gift-text"></p>
-      <div id="gift-prices" class="prices"></div>
-      <p class="small">A code by email, with a card to print. For any group, any day the pub is open.</p>
+    <!-- Give a night out (18 Dec 2026): only when get-story says adult (an 18-or-over viewer in a
+         session with nobody under 18) and the pub sells gifts. Never on the group leader's route,
+         a parent's link or the staff view (ownPage). -->
+    <div id="gift" class="deal gift hidden">
+      <div class="display">Loved it? Give a night out.</div>
+      <p id="gift-text">A gift for someone&rsquo;s whole group, emailed when you choose.</p>
+      <a id="gift-link" class="btn" href="gift.html?src=story-page">Give a night out</a>
     </div>
 
     <div id="review" class="review hidden">
@@ -895,11 +900,6 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
 
   // ---- the clips email plan (12 Dec 2026): rematch, Give a game, offers -----------------------
 
-  function money(minor, currency) {
-    var symbol = { GBP: '£', EUR: '€', USD: '$', ZAR: 'R' }[String(currency || 'GBP').toUpperCase()] || '';
-    return symbol + (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
-  }
-
   /** The guest's own page, opened from their emailed link (not the staff or group routes). */
   function ownPage() {
     return !staffClaim && !groupToken && !playerToken &&
@@ -938,20 +938,16 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
       $('rematch-wa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
     }
 
-    var g = x && x.gift && x.gift.lengths && x.gift.lengths.length ? x.gift : null;
+    // Give a night out: an adult in a session with no under-18s (get-story's adult), at a pub that
+    // sells gifts (extras.gift). "Even 8am on Christmas morning" only while Christmas is coming.
+    var loc = typeof story.locationId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(story.locationId) ? story.locationId : '';
+    var g = x && story.adult === true && loc && x.gift ? x.gift : null;
     $('gift').classList.toggle('hidden', !g);
     if (g) {
-      $('gift-text').textContent = 'Know someone who’d love this? Give them a game at ' + g.venue + '.';
-      var prices = $('gift-prices');
-      clear(prices);
-      g.lengths.forEach(function (l) {
-        var a = el('a', { href: giftLink(g.locationId, l.minutes) }, [
-          el('b', { text: money(l.priceMinor, g.currency) }),
-          el('span', { text: l.minutes + ' minutes' })
-        ]);
-        a.addEventListener('click', function () { tap('gift'); });
-        prices.appendChild(a);
-      });
+      var now = new Date();
+      $('gift-text').textContent = 'A gift for someone’s whole group, emailed when you choose' +
+        (now.getMonth() === 11 && now.getDate() <= 24 ? ', even 8am on Christmas morning.' : '.');
+      $('gift-link').href = giftLink(loc);
     }
 
     var offers = x ? x.offers : null;
@@ -960,12 +956,11 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
     $('offers-on').classList.toggle('hidden', offers !== 'on');
   }
 
-  function giftLink(loc, minutes) {
-    var base = 'gift.html';
+  function giftLink(loc) {
     // The page link rides in the fragment: it tells the gift page which night the gift came
     // from (counted as "from the clips page") and never reaches a server log.
     var ref = /^[A-Za-z0-9_-]{43}$/.test(token) ? '#ref=' + token : '';
-    return base + '?pub=' + encodeURIComponent(loc) + '&m=' + minutes + '&src=clips' + ref;
+    return 'gift.html?src=story-page&pub=' + encodeURIComponent(loc) + ref;
   }
 
   $('rematch-copy').addEventListener('click', async function () {
@@ -975,6 +970,7 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
     catch (e) { toast('Press and hold the code to copy it'); }
   });
   $('rematch-wa').addEventListener('click', function () { tap('whatsapp'); });
+  $('gift-link').addEventListener('click', function () { tap('gift'); });
   $('review-link').addEventListener('click', function () { tap('review'); });
   $('offers-yes').addEventListener('change', function (e) { $('offers-send').disabled = !e.target.checked; });
   $('offers-send').addEventListener('click', async function () {
