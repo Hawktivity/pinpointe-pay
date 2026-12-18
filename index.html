@@ -160,6 +160,14 @@ button {
 }
 #voucher-form .field { margin-top: 8px; }
 #voucher-form .field input { text-transform: uppercase; letter-spacing: .08em; }
+/* A staff or leaflet code also asks for an email (one first-game discount per person) and the
+   offers tick with it (18 Dec 2026). Shown only once the code turns out to need them. */
+#voucher-form .field.email input { text-transform: none; letter-spacing: normal; font-size: 17px; }
+.agree {
+  display: flex; gap: 12px; align-items: flex-start; padding-top: 12px; cursor: pointer;
+  font: 500 14px/1.4 var(--body); color: #b9b9c2;
+}
+.agree input { flex: 0 0 auto; width: 22px; height: 22px; margin: 0; accent-color: var(--brick-lit); }
 button:focus-visible, input:focus-visible {
   outline: 3px solid var(--brick-lit); outline-offset: 2px;
 }
@@ -310,20 +318,39 @@ button:focus-visible, input:focus-visible {
       </div>
 
       <!--
-        A one-time code from the pub, instead of paying. Hidden unless the venue has unspent
-        codes and this is a new session; quiet until tapped, because most guests pay.
+        Any code typed on the phone (18 Dec 2026, Richard: "make the phone page also take all
+        the codes"): a pub voucher pays for the game, and a staff, leaflet or rematch code takes
+        its money off this game's price for the whole group. Hidden unless the server says this
+        game can take one; quiet until tapped, because most guests pay. The email and the two
+        ticks appear only when a code needs them (a staff or leaflet code). See offerCodeBox.
       -->
       <div class="tight" id="voucher-block" hidden>
-        <button class="link" id="voucher-open" type="button">Have a voucher?</button>
+        <button class="link" id="voucher-open" type="button">Have a code?</button>
         <div id="voucher-form" hidden>
-          <label class="amount-label" for="voucher-code">Voucher code</label>
+          <label class="amount-label" for="voucher-code" id="voucher-code-label">Code</label>
           <div class="field" id="voucher-field">
             <input id="voucher-code" type="text" inputmode="text" autocomplete="off"
                    autocapitalize="characters" spellcheck="false" maxlength="20"
                    placeholder="e.g. RS-7KQ4-M9TX">
           </div>
-          <button class="ghost" id="voucher-use" type="button">Use voucher</button>
-          <p class="hint" id="voucher-hint">A voucher covers one session, up to the time printed on it, for any number of players. A staff, leaflet or rematch code goes in on the board instead: tap GOT A CODE? on its screen.</p>
+          <div id="code-email" hidden>
+            <label class="amount-label" for="code-email-input" style="display:block;margin-top:14px">Your email</label>
+            <div class="field email" id="code-email-field">
+              <input id="code-email-input" type="email" inputmode="email" autocomplete="email"
+                     spellcheck="false" maxlength="120" placeholder="you@example.com">
+            </div>
+            <!-- The same words as the board and the registration page (OFFERS_CONSENT_TEXT). -->
+            <label class="agree" for="code-offers">
+              <input id="code-offers" type="checkbox">
+              <span>Yes, send me the odd special offer from GroupDarts. Unsubscribe any time. We never sell your email.</span>
+            </label>
+            <label class="agree" for="code-parent">
+              <input id="code-parent" type="checkbox">
+              <span>I&rsquo;m under 18 and a parent or guardian agrees.</span>
+            </label>
+          </div>
+          <button class="ghost" id="voucher-use" type="button">Use code</button>
+          <p class="hint" id="voucher-hint">A voucher pays for the game. A staff, leaflet or rematch code takes money off it for the whole group.</p>
           <div id="voucher-notice-slot" hidden></div>
         </div>
       </div>
@@ -548,7 +575,7 @@ button:focus-visible, input:focus-visible {
    */
   function showDiscount(slotId, data, bigIsPrice) {
     var slot = el(slotId);
-    var d = discountOf(data);
+    var d = discountOf(data) || phoneDiscountOf(data);
     slot.textContent = '';
     slot.hidden = !d;
     if (!d) return null;
@@ -566,6 +593,55 @@ button:focus-visible, input:focus-visible {
     why.textContent = d.line;
     slot.appendChild(why);
     return d;
+  }
+
+  // ---------------------------------------------------------------------------
+  // A code typed on THIS page (18 Dec 2026). A staff, leaflet or rematch code typed here does
+  // not change the board's quote: the server keeps it as a paid 'discount' share of the
+  // game's split, so describe's split.paidMinor includes it, perHeadMinor is already after
+  // it, and payers counts card payers only. redeem-voucher says which code it was and how
+  // much it took off ('available' and 'code' answer with discount: {minor, percent, display,
+  // label, fullMinor, payMinor}). Kept here so the figures can take it back out of "paid".
+  // ---------------------------------------------------------------------------
+  var phoneDiscount = null;
+  // The split's paidMinor the discount was last asked about, so a redraw asks once per change.
+  var discountAskedAt = null;
+
+  function phoneDiscountOf(data) {
+    var d = phoneDiscount;
+    if (!d || !(d.minor > 0) || !data || !data.split) return null;
+    var shown = String(d.display || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16);
+    return {
+      fullMinor: data.amountMinor,
+      offMinor: d.minor,
+      amountMinor: Math.max(0, data.amountMinor - d.minor),
+      percent: d.percent,
+      display: shown,
+      line: (d.percent >= 100 ? 'Free' : d.percent + '% off') + (shown ? ' · code ' + shown : '')
+    };
+  }
+
+  /**
+   * Whether describe's split may hold a code typed on a phone that this page has not been
+   * told about yet: money is in, and nobody asked since it last changed. Only a new game or
+   * the first extra time can carry one.
+   */
+  function discountUnknown(data) {
+    var split = data && data.split;
+    if (!split || !(split.paidMinor > 0) || data.alreadyPaid) return false;
+    var kind = kindOf(data);
+    if (kind !== 'new' && kind !== 'ext') return false;
+    return discountAskedAt !== split.paidMinor;
+  }
+
+  /** Asks redeem-voucher which code, if any, is on this game. Never fails: no answer is none. */
+  function lookUpDiscount(data) {
+    discountAskedAt = data.split.paidMinor;
+    return callVoucher({ action: 'available', code: code }).then(function (result) {
+      var answer = result.data || {};
+      if (answer.ok) phoneDiscount = answer.discount && answer.discount.minor > 0 ? answer.discount : null;
+      lastAvailable = answer.ok ? answer : lastAvailable;
+    }).catch(function () { /* figures as describe gave them */ });
   }
 
   function duration(minutes) {
@@ -792,6 +868,13 @@ button:focus-visible, input:focus-visible {
   function render(data) {
     session = data;
 
+    // Money is in that this page cannot account for: it may be a code typed on another phone.
+    // Ask once, then draw, so "Paid so far" never shows a discount as somebody's payment.
+    if (discountUnknown(data)) {
+      lookUpDiscount(data).then(function () { render(data); });
+      return;
+    }
+
     if (data.alreadyPaid) {
       // Never invite a second payment for the same session. A cover that was the last of the
       // price is this phone finishing the sale, not finding it finished.
@@ -825,7 +908,7 @@ button:focus-visible, input:focus-visible {
     }
 
     nameBoard('pay', data);
-    el('pay-amount').textContent = money(data.amountMinor, data.currency);
+    el('pay-amount').textContent = money(figures.total, data.currency);
     el('pay-players').textContent = data.players;
     el('pay-minutes').textContent = duration(data.minutes);
     el('pay-expires').textContent = data.codeExpired
@@ -861,8 +944,13 @@ button:focus-visible, input:focus-visible {
     offerCard(data);
 
     show('pay');
-    offerVoucher(data);
+    offerCodeBox(data);
     offerAmbassador(data);
+
+    if (codeAdded) {
+      notice('pay-notice-slot', 'Code added. ', codeAdded);
+      codeAdded = null;
+    }
   }
 
   /**
@@ -1039,19 +1127,22 @@ button:focus-visible, input:focus-visible {
 
     // A voucher session cost the group nothing; showing the quote's price as "Paid" would
     // read as a charge.
-    el('done-amount').textContent = byVoucher ? '£0.00' : money(data.amountMinor, data.currency);
+    // A code typed on a phone took its money off the price the group paid (18 Dec 2026).
+    var typedCode = byVoucher ? null : phoneDiscountOf(data);
+    var price = typedCode ? typedCode.amountMinor : data.amountMinor;
+    el('done-amount').textContent = byVoucher ? '£0.00' : money(price, data.currency);
 
     // A guest who paid a share of a split paid their share, not the session's price. "Paid
     // £20.00" to somebody whose card was charged £5.00 reads as a charge they did not make.
     var mine = data.share && data.share.state === 'paid' ? data.share.amountMinor : null;
-    var partOfIt = mine !== null && mine !== data.amountMinor;
+    var partOfIt = mine !== null && mine !== price;
     el('done-amount-label').textContent = partOfIt ? 'You paid' : 'Paid';
     if (partOfIt) el('done-amount').textContent = money(mine, data.currency);
 
     // A staff or leaflet code's discount, on the receipt as on the pay screen: the code and the
     // percent, with the full price struck through (and, for somebody who paid a share, the
     // discounted price of the whole game beside it). Never on a voucher: that cost nothing.
-    var disc = byVoucher ? null : discountOf(data);
+    var disc = byVoucher ? null : (discountOf(data) || typedCode);
     el('done-disc-row').hidden = !disc;
     if (disc) {
       el('done-disc-k').textContent = disc.line;
@@ -1154,7 +1245,7 @@ button:focus-visible, input:focus-visible {
     // Staff and leaflet codes are typed on the board, never here (Got a Code?, Dec 2026). Said
     // once, quietly, for a new game nobody has started paying for and that has no code on it
     // yet. Not for extra time or a join: a code is for a group's first paid game.
-    el('code-hint').hidden = !(kind === 'new' && !discountOf(data)
+    el('code-hint').hidden = !(kind === 'new' && !discountOf(data) && !phoneDiscountOf(data)
       && !splitFigures(data).started && !el('pay-card').hidden);
   }
 
@@ -1177,8 +1268,11 @@ button:focus-visible, input:focus-visible {
    */
   function splitFigures(data) {
     var split = data.split || null;
-    var total = data.amountMinor;
-    var paid = split ? (split.paidMinor || 0) : 0;
+    // A code typed on a phone is in paidMinor, but nobody paid it: the price is what is left
+    // after it, and only card money (and an ambassador's cover) counts as paid.
+    var off = split && phoneDiscount && phoneDiscount.minor > 0 ? phoneDiscount.minor : 0;
+    var total = data.amountMinor - off;
+    var paid = split ? Math.max(0, (split.paidMinor || 0) - off) : 0;
     var held = split ? (split.heldMinor || 0) : 0;
     var remaining = split && typeof split.remainingMinor === 'number'
       ? split.remainingMinor
@@ -1191,6 +1285,8 @@ button:focus-visible, input:focus-visible {
     var perHead = split && typeof split.perHeadMinor === 'number'
       ? split.perHeadMinor
       : Math.ceil(total / Math.max(1, Number(data.players) || 1));
+    // paidMinor less the discount is what came in by card (or cover); remainingMinor is
+    // already after both.
 
     return {
       total: total,
@@ -1875,50 +1971,136 @@ button:focus-visible, input:focus-visible {
     window.setTimeout(ask, SPLIT_POLL_MS);
   }
 
-  // ---- 3b. a voucher -------------------------------------------------------
+  // ---- 3b. a code: a voucher, or a staff, leaflet or rematch code -----------
   //
-  // A one-time code the pub handed out. One covers one NEW session of up to 60 minutes,
-  // any number of players. The box only appears where the venue has unspent codes, and
-  // asking costs the guest nothing: a failed lookup just leaves it hidden.
-  function offerVoucher(data) {
+  // A voucher is a one-time code the pub handed out: one covers one NEW session of up to 60
+  // minutes, any number of players. Since 18 Dec 2026 the same box takes the board's codes as
+  // well (Richard: "make the phone page also take all the codes"): RUTH2, EPSOM, a rematch
+  // code. Those take their money off this game for the whole group, and the rest pay what is
+  // left. The server says which this game can take ('available' for a voucher, 'codes' for the
+  // others), and asking costs the guest nothing: a failed lookup just leaves the box hidden.
+
+  // The last 'available' answer, for the hint under the box.
+  var lastAvailable = null;
+  // Set when a code was just added on this phone, for one line on the redrawn screen.
+  var codeAdded = null;
+
+  function offerCodeBox(data) {
     el('voucher-block').hidden = true;
-    if (kindOf(data) !== 'new') return;
-    // Once part of the group has paid by card, a voucher would pay for the whole session
-    // over the top of them -- and their shares would then have to go back. Not offered.
-    if (data.codeExpired || (data.split && data.split.paidMinor > 0)) return;
+    var kind = kindOf(data);
+    if (kind !== 'new' && kind !== 'ext') return;
+    // One code per game, and none once part of the group has paid by card: a voucher would pay
+    // over the top of their shares, and a code would make their shares the wrong size.
+    if (data.codeExpired || phoneDiscountOf(data) || discountOf(data)) return;
+    if (splitFigures(data).started) return;
 
     callVoucher({ action: 'available', code: code }).then(function (result) {
       var answer = result.data || {};
-      if (answer.ok && answer.available) {
-        el('voucher-block').hidden = false;
+      if (!answer.ok) return;
+      lastAvailable = answer;
+      // Another phone typed a code since this screen was drawn: redraw once with it.
+      if (answer.discount && answer.discount.minor > 0 && !phoneDiscount && session === data) {
+        phoneDiscount = answer.discount;
+        discountAskedAt = data.split ? data.split.paidMinor : null;
+        show('loading');
+        describe();
+        return;
       }
+      var voucherOk = !!answer.available && kind === 'new';
+      var codesOk = !!answer.codes;
+      if (!voucherOk && !codesOk) return;
+      el('voucher-block').hidden = false;
+      el('voucher-open').textContent = codesOk ? 'Have a code?' : 'Have a voucher?';
+      el('voucher-code-label').textContent = codesOk ? 'Code' : 'Voucher code';
+      el('voucher-hint').textContent = codesOk && voucherOk
+        ? 'A voucher pays for the game. A staff, leaflet or rematch code takes money off it for the whole group.'
+        : codesOk
+          ? 'A staff, leaflet or rematch code takes money off this game for the whole group.'
+          : 'A voucher covers one session, up to the time printed on it, for any number of players. '
+            + 'A staff, leaflet or rematch code goes in on the board instead: tap GOT A CODE? on its screen.';
+      // The box says it now, so the line sending codes to the board goes.
+      if (codesOk) el('code-hint').hidden = true;
     }).catch(function () { /* no box is the safe answer */ });
   }
 
   var redeeming = false;
 
+  function useLabel() {
+    return lastAvailable && lastAvailable.codes ? 'Use code' : 'Use voucher';
+  }
+
+  function codeProblem(slotTitle, body, fieldId) {
+    if (fieldId) el(fieldId).classList.add('bad');
+    notice('voucher-notice-slot', slotTitle, body, true);
+  }
+
   function useVoucher() {
     if (redeeming) return;
 
+    var codesOk = !!(lastAvailable && lastAvailable.codes);
     var typed = el('voucher-code').value.trim();
+    el('voucher-field').classList.remove('bad');
+    el('code-email-field').classList.remove('bad');
     if (!typed) {
-      notice('voucher-notice-slot', 'Enter the voucher code',
-        'It’s printed on the voucher, e.g. RS-7KQ4-M9TX.');
+      notice('voucher-notice-slot', codesOk ? 'Enter the code' : 'Enter the voucher code',
+        codesOk ? 'Type the code from the voucher, the leaflet or the staff member.'
+          : 'It’s printed on the voucher, e.g. RS-7KQ4-M9TX.');
       el('voucher-code').focus();
       return;
+    }
+
+    var request = { code: code, voucher: typed };
+    if (codesOk) {
+      request.action = 'code';
+      // Empty is fine: a rematch code or a voucher needs no email, and the server says when
+      // a code does.
+      var email = el('code-email').hidden ? '' : el('code-email-input').value.trim();
+      if (email) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          codeProblem('Add your email', 'A staff or leaflet code is one first-game discount per person.',
+            'code-email-field');
+          el('code-email-input').focus();
+          return;
+        }
+        if (!el('code-offers').checked) {
+          codeProblem('Tick the offers box', 'It’s needed to use this code with your email.');
+          return;
+        }
+        request.email = email;
+        request.offers = true;
+        // One tick says both: under 18, and a parent or guardian agrees.
+        if (el('code-parent').checked) {
+          request.under18 = true;
+          request.parentConsent = true;
+        }
+      }
     }
 
     redeeming = true;
     el('voucher-use').disabled = true;
     el('voucher-use').textContent = 'Checking…';
     el('voucher-notice-slot').hidden = true;
-    el('voucher-field').classList.remove('bad');
 
-    callVoucher({ code: code, voucher: typed }).then(function (result) {
+    callVoucher(request).then(function (result) {
       var data = result.data || {};
       redeeming = false;
       el('voucher-use').disabled = false;
-      el('voucher-use').textContent = 'Use voucher';
+      el('voucher-use').textContent = useLabel();
+
+      if (data.ok && data.result === 'discount') {
+        // The code is on the game. Draw the game again from describe: the price after it,
+        // and what each of the group pays now. A whole-price code has finished the sale.
+        phoneDiscount = data.discount && data.discount.minor > 0 ? data.discount : null;
+        discountAskedAt = null;
+        if (phoneDiscount && !data.completed) {
+          var who = phoneDiscount.label ? phoneDiscount.label + ' takes ' : 'It takes ';
+          codeAdded = who + money(phoneDiscount.minor, session && session.currency)
+            + ' off this game for the whole group.';
+        }
+        show('loading');
+        describe();
+        return;
+      }
 
       if (data.ok) {
         session = data;
@@ -1932,14 +2114,42 @@ button:focus-visible, input:focus-visible {
         return;
       }
 
+      // A staff or leaflet code needs an email and the offers tick: open those and ask.
+      if (data.reason === 'needs_email' || data.reason === 'needs_offers'
+          || data.reason === 'needs_parent' || data.reason === 'bad_email'
+          || data.reason === 'had_discount') {
+        var opening = el('code-email').hidden;
+        el('code-email').hidden = false;
+        notice('voucher-notice-slot',
+          data.reason === 'needs_email' ? 'Add your email'
+            : data.reason === 'needs_offers' ? 'Tick the offers box'
+            : data.reason === 'needs_parent' ? 'Under 18?'
+            : data.reason === 'bad_email' ? 'Check the email'
+            : 'Already used with this email',
+          data.message || 'Check and try again.', !opening);
+        if (data.reason === 'bad_email' || data.reason === 'had_discount' || opening) {
+          el('code-email-input').focus();
+        }
+        return;
+      }
+
+      // The board moved on, or the price changed: the game on screen is out of date.
+      if (data.reason === 'stale_code' || data.reason === 'board_moved_on') {
+        notice('voucher-notice-slot', 'Scan the board again', data.message || 'Scan the new QR code on the screen.', true);
+        return;
+      }
+
       el('voucher-field').classList.add('bad');
       notice('voucher-notice-slot',
         data.reason === 'used' ? 'Already used'
-          : data.reason === 'revoked' ? 'Voucher not valid'
+          : data.reason === 'revoked' ? 'Code not valid'
           : data.reason === 'too_long' ? 'Too long for a voucher'
           : data.reason === 'past_closing' ? 'Too late tonight'
           : data.reason === 'expired' ? 'This code has expired'
-          // A staff, leaflet or rematch code (18 Dec 2026): it works, but only on the board.
+          : data.reason === 'retired' ? 'That code has changed'
+          : data.reason === 'other_venue' ? 'Wrong venue'
+          : data.reason === 'others_paid' ? 'Too late for a code'
+          // Only from an older server: a staff, leaflet or rematch code works on the board.
           : data.reason === 'discount_code' ? 'Use this code on the board'
           : 'That didn’t work',
         data.message || 'Check the code and try again.', data.reason !== 'unknown');
@@ -1947,9 +2157,9 @@ button:focus-visible, input:focus-visible {
     }).catch(function () {
       redeeming = false;
       el('voucher-use').disabled = false;
-      el('voucher-use').textContent = 'Use voucher';
+      el('voucher-use').textContent = useLabel();
       notice('voucher-notice-slot', 'No connection',
-        'The voucher has not been used. Check the phone has signal and try again.', true);
+        'Nothing has been used. Check the phone has signal and try again.', true);
     });
   }
 
@@ -2033,10 +2243,15 @@ button:focus-visible, input:focus-visible {
   el('voucher-open').addEventListener('click', function () {
     el('voucher-open').hidden = true;
     el('voucher-form').hidden = false;
+    el('voucher-use').textContent = useLabel();
+    el('voucher-code').placeholder = lastAvailable && lastAvailable.codes ? 'e.g. RUTH2' : 'e.g. RS-7KQ4-M9TX';
     el('voucher-code').focus();
   });
   el('voucher-use').addEventListener('click', useVoucher);
   el('voucher-code').addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); useVoucher(); }
+  });
+  el('code-email-input').addEventListener('keydown', function (event) {
     if (event.key === 'Enter') { event.preventDefault(); useVoucher(); }
   });
 

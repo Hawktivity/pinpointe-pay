@@ -47,6 +47,13 @@
  *   sharemovedon  (with &s=x) the whole group paid, but the board had already gone on to
  *                 another game (CANCEL, then a new group): it is all going back
  * In the voucher case, RS-LATE-0000 is refused as too late tonight.
+ * Codes typed on the phone (18 Dec 2026), in every new or ext case nobody has paid by card
+ * (add &nocodes for a server that offers none):
+ *   PHONETEST, RUTH2, EPSOM  20% staff or leaflet codes: need an email and the offers tick;
+ *                 had@example.com has had one already
+ *   RM12345       a rematch code, 20% and no email
+ *   FREE100       a 100% code: the game is paid there and then
+ *   coded         (case) another phone has already put RUTH2 on this £70 game
  *
  * Got a Code? (Dec 2026): a staff or leaflet code typed on the board puts its discount into the
  * signed quote (dc, fp, pct, dn; amt already discounted). Add &disc to any case above and the
@@ -459,8 +466,39 @@
     return later(body({ ok: true }), 200);
   }
 
+  // A code typed on a phone (see voucherTransport): the server keeps it as a paid 'discount'
+  // share of the game's split, so describe reports it inside split.paidMinor, with
+  // remainingMinor and perHeadMinor already after it and payers counting card payers only.
+  var phoneCode = scenario === 'coded'
+    ? { minor: 1400, percent: 20, display: 'RUTH2', label: 'Ruth’s code' } : null;
+
+  function withPhoneCode(answer) {
+    return answer.then(function (result) {
+      var d = result && result.data;
+      if (!phoneCode || !d || !d.ok || d.alreadyPaid) return result;
+      var split = d.split || { paidMinor: 0, heldMinor: 0, payers: 0, remainingMinor: d.amountMinor };
+      var cardPaid = split.paidMinor || 0;
+      var amt = d.amountMinor;
+      if (phoneCode.percent >= 100) {
+        d.alreadyPaid = true;
+        d.paidVia = 'card';
+        d.fallbackToken = '481902';
+        d.cardPayment = false;
+        d.splitPayment = false;
+        d.boardAcknowledged = acknowledged(true);
+      }
+      d.splitPayment = d.splitPayment !== false && !d.alreadyPaid;
+      d.split = {
+        paidMinor: cardPaid + phoneCode.minor, heldMinor: split.heldMinor || 0,
+        payers: split.payers || 0, remainingMinor: amt - cardPaid - phoneCode.minor,
+        perHeadMinor: Math.ceil((amt - phoneCode.minor) / Math.max(1, d.players))
+      };
+      return result;
+    });
+  }
+
   window.PAY_CONFIG.transport = function (request) {
-    return request.action === 'describe' ? withBoardName(describe(request))
+    return request.action === 'describe' ? withPhoneCode(withBoardName(describe(request)))
       : request.action === 'heard' ? heard(request)
       : retiredUnlock(request);
   };
@@ -470,12 +508,65 @@
   // Vouchers, offered in the `voucher` and `cardonly` cases. RS-TEST-GOOD works once; then
   // "already used". RS-USED-0000 is used, RS-GONE-0000 revoked; anything else is unknown.
   var voucherSpent = false;
+  var MOCK_CODES = {
+    PHONETEST: { percent: 20, label: 'Tess’s code', email: true },
+    RUTH2: { percent: 20, label: 'Ruth’s code', email: true },
+    EPSOM: { percent: 20, label: 'Leaflet code', email: true },
+    RM12345: { percent: 20, label: 'Rematch code', email: false },
+    FREE100: { percent: 100, label: 'Sam’s code', email: false }
+  };
+  var CASE_PRICE = { ext: 3500, join: 750 };
+  window.codeRequests = [];
+
   window.PAY_CONFIG.voucherTransport = function (request) {
     var offered = scenario === 'voucher' || scenario === 'cardonly';
+    // Codes: a new game or extra time, no code from the board, nobody paid by card.
+    var cardPaidCase = ['splitpartial', 'splitheld', 'sharepaid', 'splitdone', 'splitwhole',
+      'splitcovered', 'splitexpired', 'sharerefund', 'splitrace', 'sharelate', 'sharemovedon',
+      'ambcovered', 'ambcovered8', 'paid', 'paidbar', 'cardreturn', 'cardpending', 'join'];
+    var codes = !params.has('nocodes') && !discounted && cardPaidCase.indexOf(scenario) < 0;
     if (request.action === 'available') {
-      return later(body({ ok: true, available: offered && scenario !== 'ext', maxMinutes: 60 }), 200);
+      return later(body({
+        ok: true, available: offered && scenario !== 'ext' && !phoneCode, maxMinutes: 60,
+        codes: codes && !phoneCode, discount: phoneCode ? Object.assign({}, phoneCode) : null
+      }), 200);
     }
     var typed = String(request.voucher || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (request.action === 'code') {
+      window.codeRequests.push(request);
+      var known = MOCK_CODES[typed];
+      if (known) {
+        if (!codes) {
+          return later(body({ ok: false, reason: 'others_paid',
+            message: 'Someone in your group has already paid at the full price, so the code can’t go on this game. Keep it for your next one.' }, 409));
+        }
+        if (known.email && !request.email) {
+          return later(body({ ok: false, reason: 'needs_email',
+            message: 'Add your email and tick the offers box to use this code. It’s one first-game discount per person.' }, 409));
+        }
+        if (request.email && request.offers !== true) {
+          return later(body({ ok: false, reason: 'needs_offers',
+            message: 'Tick the offers box to use this code with your email.' }, 400));
+        }
+        if (String(request.email || '').toLowerCase() === 'had@example.com') {
+          return later(body({ ok: false, reason: 'had_discount',
+            message: 'That email has already had a first-game discount.' }, 409));
+        }
+        var price = CASE_PRICE[scenario] || (SPLIT_CASES.indexOf(scenario) >= 0 ? 2000 : 7000);
+        var off = Math.floor((price * known.percent + 50) / 100);
+        phoneCode = { minor: off, percent: known.percent, display: typed, label: known.label,
+          fullMinor: price, payMinor: price - off };
+        if (known.percent >= 100) unlocked = true;
+        return later(body({ ok: true, result: 'discount', discount: Object.assign({}, phoneCode),
+          repeat: false, completed: known.percent >= 100,
+          fallbackToken: known.percent >= 100 ? '481902' : undefined }), 700);
+      }
+      if (!offered || !/^RS/.test(typed)) {
+        return later(body({ ok: false, reason: 'unknown',
+          message: 'That code wasn’t recognised. Check it and try again.' }, 404));
+      }
+      // RS-...: a pub voucher, on to the voucher path below exactly as the server does.
+    }
     if (typed === 'RSTESTGOOD' && !voucherSpent) {
       voucherSpent = true;
       unlocked = true;
