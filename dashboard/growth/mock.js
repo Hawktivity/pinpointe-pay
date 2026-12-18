@@ -28,11 +28,15 @@
     hits.push({ day: day(-i), path: '/qr/rising-sun', src: '', hits: 2 + (i * 7) % 9 });
     if (i < 12) hits.push({ day: day(-i), path: '/qr/metropolis', src: '', hits: 1 + (i * 5) % 6 });
     if (i < 10 && i > 5) hits.push({ day: day(-i), path: '/', src: 'meta', hits: 20 + (i * 13) % 30 });
+    // Results per ad (18 Dec 2026): visits tagged with one ad's id.
+    if (i < 6) hits.push({ day: day(-i), path: '/', src: 'meta-120210000000001', hits: 6 + (i * 5) % 7 });
+    if (i < 4) hits.push({ day: day(-i), path: '/gift', src: 'meta-120210000000002', hits: 3 + i });
   }
   var queue = [];
   for (var j = 12; j >= 0; j--) {
     queue.push({ day: day(-j), locationId: 'mock-rs', src: j % 2 ? 'qr' : '', status: 'done', played: true, n: 1 + j % 3 });
     if (j % 3 === 0) queue.push({ day: day(-j), locationId: 'mock-rs', src: 'qr', status: 'left', played: false, n: 1 });
+    if (j < 5 && j % 2 === 0) queue.push({ day: day(-j), locationId: 'mock-rs', src: 'meta-120210000000001', status: 'done', played: true, n: 1 });
   }
   window.GROWTH_MOCK = {
     rpc: function (name, args) {
@@ -47,7 +51,16 @@
                   return a.concat([{ period: p, locationId: null, since: day(-9), until: day(0), reach: 2140, impressions: 3870 },
                                    { period: p, locationId: 'mock-rs', since: day(-9), until: day(0), reach: 610, impressions: 900 }]);
                 }, []),
-                daily: [] } }, error: null };
+                daily: [],
+                // Results per ad (18 Dec 2026): made-up impressions, clicks and spend per ad.
+                adRows: [
+                  { adId: '120210000000001', ad: 'Free first go reel', adset: 'Epsom 18-45', campaign: 'Groups December', locationId: null,
+                    firstDay: day(-6), lastDay: day(0), impressions: 4120, linkClicks: 63, spendMinor: 2100, currency: 'GBP' },
+                  { adId: '120210000000002', ad: 'Gift a game', adset: 'Epsom 25-55', campaign: 'Christmas gifts', locationId: null,
+                    firstDay: day(-4), lastDay: day(0), impressions: 2230, linkClicks: 18, spendMinor: 1400, currency: 'GBP' },
+                  { adId: '120210000000003', ad: 'Winner Stays On', adset: 'Epsom 18-45', campaign: 'Groups December', locationId: null,
+                    firstDay: day(-3), lastDay: day(-1), impressions: 980, linkClicks: 4, spendMinor: 500, currency: 'GBP' }
+                ] } }, error: null };
       }
       if (name === 'dashboard_clips_page') {
         // Made-up clips-page counts, week by week (Mondays), for the two mock pubs.

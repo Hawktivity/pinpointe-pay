@@ -115,6 +115,13 @@ table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nu
 table.t td.n { color: var(--paper); }
 table.t td.name { color: var(--paper); }
 table.t td .sub { display: block; font-size: 11px; color: var(--dimmer); margin-top: 2px; }
+/* Takings per board hour (18 Dec 2026): weekday rows by UK hour, shaded by £ per board hour. */
+table.heat { border-collapse: separate; border-spacing: 3px; font-size: 11px; }
+table.heat th { font: 600 10px/1.2 var(--body); color: var(--dimmer); padding: 2px 4px; text-align: center; white-space: nowrap; }
+table.heat th.day { text-align: left; padding-right: 8px; }
+table.heat td { min-width: 44px; height: 30px; border-radius: 6px; text-align: center; font-variant-numeric: tabular-nums;
+  color: var(--paper); background: var(--ink-2); border: 1px solid var(--line); }
+table.heat td.none { color: var(--dimmer); }
 table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-weight: 600; color: var(--paper); }
 .scroll { overflow-x: auto; }
 .tip { position: fixed; z-index: 10; pointer-events: none; background: #0d0d11; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--paper); line-height: 1.5; box-shadow: 0 8px 24px rgba(0,0,0,.4); max-width: 300px; }
@@ -248,15 +255,29 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       <p class="note">Paid: card takings from these groups (first game and anything after). Extended: groups that bought more time. Cost: campaigns marked as feeding the source, plus staff rewards (£2 a group) and the code discounts given. Cost per paying group divides it by the groups that paid anything by card. In the total row, only groups from sources that cost something count, so free sources (unknown, word of mouth) don't make spending look cheaper than it was.</p>
     </section>
 
+    <section class="panel">
+      <div class="panel-head"><h2>New vs returning</h2><span class="note" id="nvr-period"></span></div>
+      <div class="tiles" id="nvr-tiles"></div>
+      <div class="scroll" style="margin-top:10px"><table class="t" id="nvr-table"></table></div>
+      <p class="note">Of the new groups above: first time, when nobody in the group had been seen on an earlier session; returning, when an adult's email, phone or card had been. Not known: the board never sent its session, so nobody could be matched. Paid is card takings from those groups. Returning share is of the groups we could match.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Takings per board hour, by day and time</h2><span class="note" id="bh-period"></span></div>
+      <div class="scroll"><table class="heat" id="bh-table"></table></div>
+      <p class="note" id="bh-sum"></p>
+      <p class="note">Card takings in each hour (UK time), divided by the board hours there were: the number of boards times how many of that weekday fell in the period. A session's money and minutes count in the hour each payment was made, including time bought later. Hover a square for its takings and how much of the hour was played. Every session counts here, not only new groups; tests and left-out cards stay out. Empty squares are times to fill with an offer.</p>
+    </section>
+
     <div class="grid2">
       <section class="panel">
         <h2>Free first go: did they stay?</h2>
         <div id="free"></div>
       </section>
       <section class="panel">
-        <h2>What they said, board vs phone</h2>
+        <h2>What they said, and where they answered</h2>
         <div class="scroll"><table class="t" id="heard-table"></table></div>
-        <p class="note">"How did you hear about us?" for new groups. Phone: answered on a phone sign-up. Board: an answer with no phone sign-up behind it, so given on the board's own screen.</p>
+        <p class="note">"How did you hear about us?" for new groups, one answer each. Phone: answered on a phone sign-up. Board: given on the board's own screen. Pay page: asked on the phone after paying (from 18 Dec), and counted only when the board and the phone sign-ups said nothing, so no group is counted twice.</p>
       </section>
     </div>
 
@@ -303,6 +324,12 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
       <div class="panel-head"><h2>Scans and tagged links</h2></div>
       <div class="scroll"><table class="t" id="links-table"></table></div>
       <p class="note">groupdarts.com counts each scan of a printed QR (/qr/…) and each visit that arrives with ?src= (for example the Meta boost's link, ?src=meta), per day. A scan is not a group: compare with the Queue (table QR) row above.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Results per ad</h2><span class="note" id="ads-period"></span></div>
+      <div class="scroll"><table class="t" id="ads-table"></table></div>
+      <p class="note">Spend, impressions and link clicks: Meta's own numbers per ad, from the daily pull, added up over the period. Visits, queue joins and groups: those that arrived on a link tagged src=meta-{{ad.id}}, which Meta fills in with each ad's id. Set that in each ad's URL parameters; an ad without it shows clicks but no visits. Groups: new groups whose queue place came from the ad. Ad sets aren't tied to one pub, so spend covers both pubs whichever pub is picked.</p>
     </section>
 
     <section class="panel">
@@ -614,6 +641,9 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     renderSources(g);
     renderFree(g);
     renderHeard(g);
+    renderNewVsReturning(g);
+    renderBoardHours();
+    renderAds(g);
     renderClips();
     renderGiftRunning();
     renderGiftCampaigns();
@@ -986,24 +1016,205 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
 
   function renderHeard(g) {
     var t = $('heard-table');
-    var c = {}, tot = { board: 0, phone: 0 };
+    var VIA = ['phone', 'pay', 'board'];
+    var c = {}, tot = { board: 0, phone: 0, pay: 0 };
     g.forEach(function (r) {
       if (!r.heardFrom) return;
-      var x = c[r.heardFrom] || (c[r.heardFrom] = { board: 0, phone: 0 });
-      var via = r.heardVia === 'phone' ? 'phone' : 'board';
+      var x = c[r.heardFrom] || (c[r.heardFrom] = { board: 0, phone: 0, pay: 0 });
+      var via = r.heardVia === 'phone' || r.heardVia === 'pay' ? r.heardVia : 'board';
       x[via]++; tot[via]++;
     });
-    var answered = tot.board + tot.phone;
+    var answered = tot.board + tot.phone + tot.pay;
+    function cells(x) { return VIA.map(function (v) { return h('td', { class: 'n', text: String(x[v]) }); }); }
     var rows = HEARD.filter(function (a) { return c[a[0]]; }).map(function (a) {
       var x = c[a[0]];
-      return h('tr', null, h('td', { class: 'name', text: a[1] }), h('td', { class: 'n', text: String(x.phone) }), h('td', { class: 'n', text: String(x.board) }),
-        h('td', { class: 'n', text: pct(x.board + x.phone, answered) }));
+      return h('tr', null, h('td', { class: 'name', text: a[1] }), cells(x), h('td', { class: 'n', text: pct(x.board + x.phone + x.pay, answered) }));
     });
     t.replaceChildren(
-      h('thead', null, h('tr', null, h('th', { text: 'Answer' }), h('th', { class: 'n', text: 'Phone' }), h('th', { class: 'n', text: 'Board' }), h('th', { class: 'n', text: 'Share' }))),
-      h('tbody', null, rows.length ? rows : [h('tr', null, h('td', { colspan: 4, class: 'name', text: 'No answers in this period.' }))],
+      h('thead', null, h('tr', null, h('th', { text: 'Answer' }), h('th', { class: 'n', text: 'Phone' }), h('th', { class: 'n', text: 'Pay page' }), h('th', { class: 'n', text: 'Board' }), h('th', { class: 'n', text: 'Share' }))),
+      h('tbody', null, rows.length ? rows : [h('tr', null, h('td', { colspan: 5, class: 'name', text: 'No answers in this period.' }))],
         h('tr', { class: 'total' }, h('td', { text: answered + ' of ' + plural(g.length, 'new group') + ' answered' }),
-          h('td', { class: 'n', text: String(tot.phone) }), h('td', { class: 'n', text: String(tot.board) }), h('td', { class: 'n', text: pct(answered, g.length) }))));
+          cells(tot), h('td', { class: 'n', text: pct(answered, g.length) }))));
+  }
+
+  // ---- new vs returning (18 Dec) ------------------------------------------------------------------
+  // derive() keeps the database's answer: true (an adult's email, phone or card was seen on an
+  // earlier session), false (none was), null (the board never sent the session, so no match).
+  function periodWords() {
+    var p = periodKeys();
+    return (p.start ? 'From ' + shortDay(p.start) : 'All time') + (state.venue === 'all' ? ', both pubs' : ', ' + venueName(state.venue));
+  }
+  function renderNewVsReturning(g) {
+    $('nvr-period').textContent = periodWords();
+    function blank() { return { first: 0, back: 0, unknown: 0, firstMinor: 0, backMinor: 0, unknownMinor: 0 }; }
+    function add(x, r) {
+      var k = r.returning === true ? 'back' : r.returning === false ? 'first' : 'unknown';
+      x[k]++; x[k + 'Minor'] += r.cardMinor;
+    }
+    var tot = blank(), byWeek = {};
+    g.forEach(function (r) { add(tot, r); add(byWeek[r.week] || (byWeek[r.week] = blank()), r); });
+    var known = tot.first + tot.back;
+    $('nvr-tiles').replaceChildren(
+      tile('First time', String(tot.first), money(tot.firstMinor) + ' by card'),
+      tile('Returning', String(tot.back), money(tot.backMinor) + ' by card'),
+      tile('Not known', String(tot.unknown), money(tot.unknownMinor) + ' by card'),
+      tile('Returning share', pct(tot.back, known), known ? 'of ' + plural(known, 'group') + ' we could match' : 'no groups matched yet'),
+      tile('Card per first-time group', tot.first ? money(Math.round(tot.firstMinor / tot.first)) : '–', 'average'),
+      tile('Card per returning group', tot.back ? money(Math.round(tot.backMinor / tot.back)) : '–', 'average'));
+    var weeks = weekKeys(g).slice().reverse();
+    var t = $('nvr-table');
+    function row(label, x, cls) {
+      return h('tr', cls ? { class: cls } : null, h('td', { class: 'name', text: label }),
+        h('td', { class: 'n', text: String(x.first) }), h('td', { class: 'n', text: String(x.back) }), h('td', { class: 'n', text: String(x.unknown) }),
+        h('td', { class: 'n', text: money(x.firstMinor + x.backMinor + x.unknownMinor) }), h('td', { class: 'n', text: pct(x.back, x.first + x.back) }));
+    }
+    t.replaceChildren(
+      h('thead', null, h('tr', null, h('th', { text: 'Week of' }), h('th', { class: 'n', text: 'First time' }), h('th', { class: 'n', text: 'Returning' }),
+        h('th', { class: 'n', text: 'Not known' }), h('th', { class: 'n', text: 'Paid' }), h('th', { class: 'n', text: 'Returning share' }))),
+      h('tbody', null, g.length ? weeks.map(function (w) { return row(shortDay(w), byWeek[w] || blank()); }).concat([row('Total', tot, 'total')])
+        : [h('tr', null, h('td', { colspan: 6, class: 'name', text: 'No new groups in this period.' }))]));
+  }
+
+  // ---- takings per board hour (18 Dec) ------------------------------------------------------------
+  var DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var fmtDowHour = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', hour: '2-digit', hourCycle: 'h23' });
+  function dowHour(d) {
+    var parts = fmtDowHour.formatToParts(d), wd = '', hr = 0;
+    parts.forEach(function (p) { if (p.type === 'weekday') wd = p.value.slice(0, 3); if (p.type === 'hour') hr = +p.value % 24; });
+    return { dow: DOW.indexOf(wd), hour: hr };
+  }
+  function renderBoardHours() {
+    var startKey = rangeStartKey();
+    var rows = state.rows.filter(function (r) {
+      return (state.tests || !r.isTest) && (state.venue === 'all' || r.locationId === state.venue)
+        && (!startKey || r.day >= startKey) && !r.privateEvent && !leftOut(r);
+    });
+    $('bh-period').textContent = periodWords();
+    var t = $('bh-table');
+    if (!rows.length) {
+      t.replaceChildren(h('tbody', null, h('tr', null, h('td', { class: 'none', text: 'No sessions in this period.' }))));
+      $('bh-sum').textContent = '';
+      return;
+    }
+    var boards = {};
+    rows.forEach(function (r) { boards[r.locationId + '/' + (r.raw.suiteRowId || r.raw.board || '')] = true; });
+    var nBoards = Object.keys(boards).length;
+    // How many of each weekday the period holds, from its first day (or the first session) to today.
+    var from = startKey || rows.reduce(function (m, r) { return !m || r.day < m ? r.day : m; }, null);
+    var today = dayKey(new Date()), days = [0, 0, 0, 0, 0, 0, 0];
+    for (var d = utcDay(from); keyOf(d) <= today; d = new Date(d.getTime() + 864e5)) days[(d.getUTCDay() + 6) % 7]++;
+    var cell = {}, lo = 12, hi = 23, totMinor = 0, totMin = 0;
+    rows.forEach(function (r) {
+      (r.raw.activations || []).forEach(function (a) {
+        if (!a.at) return;
+        var at = dowHour(new Date(a.at));
+        if (at.dow < 0) return;
+        var k = at.dow + '/' + at.hour;
+        var x = cell[k] || (cell[k] = { minor: 0, minutes: 0 });
+        if (a.paidVia === 'card') { var m = (a.priceMinor || 0) - (a.compMinor || 0); x.minor += m; totMinor += m; }
+        // Board time: the group's game and the time added to it. A player joining shares the
+        // board's time, so it adds money but no minutes.
+        if (a.kind === 'new' || a.kind === 'ext') { x.minutes += a.minutes || 0; totMin += a.minutes || 0; }
+        if (at.hour < lo) lo = at.hour; if (at.hour > hi) hi = at.hour;
+      });
+    });
+    var max = 0, best = null;
+    Object.keys(cell).forEach(function (k) {
+      var x = cell[k], dow = +k.split('/')[0];
+      x.perHour = days[dow] ? x.minor / (nBoards * days[dow]) : 0;
+      x.played = days[dow] ? x.minutes / (nBoards * days[dow] * 60) : 0;
+      if (x.perHour > max) { max = x.perHour; best = k; }
+    });
+    var hours = [];
+    for (var hr = lo; hr <= hi; hr++) hours.push(hr);
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    t.replaceChildren(
+      h('thead', null, h('tr', null, h('th', { class: 'day' }), hours.map(function (hr) { return h('th', { text: two(hr) + ':00' }); }))),
+      h('tbody', null, DOW.map(function (name, dow) {
+        return h('tr', null, h('th', { class: 'day', text: name + (days[dow] ? '' : ' (none yet)') }), hours.map(function (hr) {
+          var x = cell[dow + '/' + hr];
+          if (!x || !x.perHour) {
+            return h('td', { class: 'none', text: '·', title: name + ' ' + two(hr) + ':00: no card takings' + (x && x.minutes ? ', ' + Math.round(100 * x.played) + '% of the hour played' : '') });
+          }
+          var a = max ? 0.15 + 0.85 * x.perHour / max : 0;
+          return h('td', {
+            style: 'background: rgba(10, 172, 35, ' + a.toFixed(2) + ')',
+            text: '£' + (x.perHour / 100).toFixed(x.perHour >= 1000 ? 0 : 2),
+            title: name + ' ' + two(hr) + ':00: ' + money(x.minor) + ' over ' + days[dow] + ' ' + DAY_FULL[name] + (days[dow] === 1 ? '' : 's') +
+              ' and ' + plural(nBoards, 'board') + ', ' + Math.round(100 * x.played) + '% of the hour played'
+          });
+        }));
+      })));
+    var boardHours = 0;
+    DOW.forEach(function (n, dow) { boardHours += days[dow]; });
+    var open = hours.length * boardHours * nBoards;
+    var bk = best ? best.split('/') : null;
+    $('bh-sum').textContent = money(totMinor) + ' by card across ' + plural(nBoards, 'board') + '. ' +
+      (bk ? 'Best hour: ' + DAY_FULL[DOW[+bk[0]]] + ' ' + two(+bk[1]) + ':00, ' + money(Math.round(max)) + ' a board. ' : '') +
+      'Boards were in play ' + pct(totMin, open * 60) + ' of the hours shown (' + two(lo) + ':00 to ' + two(hi + 1 === 24 ? 0 : hi + 1) + ':00).';
+  }
+  var DAY_FULL = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+
+  // ---- results per ad (18 Dec) ------------------------------------------------------------------
+  // Meta's numbers per ad come from dashboard_growth's metaAds.adRows (already summed over the
+  // period). Visits and queue joins come from links tagged src=meta-<ad id>; groups are new
+  // groups whose queue place carried that tag.
+  function renderAds(g) {
+    var t = $('ads-table');
+    var meta = state.growth && state.growth.metaAds;
+    var ads = (meta && meta.adRows) || [];
+    var startKey = rangeStartKey();
+    $('ads-period').textContent = periodWords();
+    var visits = {}, joins = {}, groupsBy = {}, cardBy = {};
+    ((state.growth && state.growth.linkHits) || []).forEach(function (x) {
+      if (startKey && x.day < startKey) return;
+      if (x.src && x.src.indexOf('meta-') === 0) visits[x.src.slice(5)] = (visits[x.src.slice(5)] || 0) + x.hits;
+    });
+    ((state.growth && state.growth.queue) || []).forEach(function (q) {
+      if (startKey && q.day < startKey) return;
+      if (state.venue !== 'all' && q.locationId !== state.venue) return;
+      if (q.src && q.src.indexOf('meta-') === 0) joins[q.src.slice(5)] = (joins[q.src.slice(5)] || 0) + q.n;
+    });
+    g.forEach(function (r) {
+      var src = r.source && r.source.kind === 'queue' ? r.source.src : null;
+      if (!src || src.indexOf('meta-') !== 0) return;
+      var id = src.slice(5);
+      groupsBy[id] = (groupsBy[id] || 0) + 1; cardBy[id] = (cardBy[id] || 0) + r.cardMinor;
+    });
+    function perOrDash(minor, n) { return n ? money(Math.round(minor / n)) : '–'; }
+    var tot = { spend: 0, imp: 0, clicks: 0, visits: 0, joins: 0, groups: 0, card: 0 };
+    var rows = ads.map(function (a) {
+      var v = visits[a.adId] || 0, j = joins[a.adId] || 0, n = groupsBy[a.adId] || 0, c = cardBy[a.adId] || 0;
+      tot.spend += a.spendMinor || 0; tot.imp += a.impressions || 0; tot.clicks += a.linkClicks || 0; tot.visits += v; tot.joins += j; tot.groups += n; tot.card += c;
+      return h('tr', null,
+        h('td', { class: 'name' }, a.ad || a.adId, h('span', { class: 'sub', text: [a.adset, a.campaign].filter(Boolean).join(' · ') + (a.firstDay ? ' · ran ' + shortDay(a.firstDay) + (a.lastDay && a.lastDay !== a.firstDay ? '–' + shortDay(a.lastDay) : '') : '') })),
+        h('td', { class: 'n', text: money(a.spendMinor) }), h('td', { class: 'n', text: (a.impressions || 0).toLocaleString('en-GB') }),
+        h('td', { class: 'n', text: String(a.linkClicks || 0) }), h('td', { class: 'n', text: perOrDash(a.spendMinor, a.linkClicks) }),
+        h('td', { class: 'n', text: String(v) }), h('td', { class: 'n', text: String(j) }), h('td', { class: 'n', text: String(n) }),
+        h('td', { class: 'n', text: money(c) }), h('td', { class: 'n', text: perOrDash(a.spendMinor, n) }));
+    });
+    // Tagged visits or groups for an ad Meta's pull doesn't list (paused before the period, say).
+    var listed = {}; ads.forEach(function (a) { listed[a.adId] = true; });
+    var stray = Object.keys(visits).concat(Object.keys(joins), Object.keys(groupsBy)).filter(function (id, i, all) { return !listed[id] && all.indexOf(id) === i; });
+    stray.forEach(function (id) {
+      var v = visits[id] || 0, j = joins[id] || 0, n = groupsBy[id] || 0, c = cardBy[id] || 0;
+      tot.visits += v; tot.joins += j; tot.groups += n; tot.card += c;
+      rows.push(h('tr', null, h('td', { class: 'name' }, 'Ad ' + id, h('span', { class: 'sub', text: meta ? 'not in Meta\'s numbers for this period' : 'no Meta numbers yet' })),
+        h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: '–' }), h('td', { class: 'n', text: '–' }),
+        h('td', { class: 'n', text: String(v) }), h('td', { class: 'n', text: String(j) }), h('td', { class: 'n', text: String(n) }),
+        h('td', { class: 'n', text: money(c) }), h('td', { class: 'n', text: '–' })));
+    });
+    var empty = !meta ? 'No Meta numbers yet. They arrive once the daily pull runs with the ad account\'s token.'
+      : 'No ads ran in this period' + (meta.lastOk ? ' (Meta last read ' + shortDay(dayKey(new Date(meta.lastOk))) + ')' : '') + '.';
+    t.replaceChildren(
+      h('thead', null, h('tr', null, h('th', { text: 'Ad' }), h('th', { class: 'n', text: 'Spend' }), h('th', { class: 'n', text: 'Impressions' }),
+        h('th', { class: 'n', text: 'Link clicks' }), h('th', { class: 'n', text: 'Per click' }), h('th', { class: 'n', text: 'Visits' }),
+        h('th', { class: 'n', text: 'Queue joins' }), h('th', { class: 'n', text: 'Groups' }), h('th', { class: 'n', text: 'Paid' }), h('th', { class: 'n', text: 'Per group' }))),
+      h('tbody', null, rows.length ? rows.concat(rows.length > 1 ? [h('tr', { class: 'total' }, h('td', { text: 'All ads' }),
+        h('td', { class: 'n', text: ads.length ? money(tot.spend) : '–' }), h('td', { class: 'n', text: ads.length ? tot.imp.toLocaleString('en-GB') : '–' }), h('td', { class: 'n', text: ads.length ? String(tot.clicks) : '–' }),
+        h('td', { class: 'n', text: perOrDash(tot.spend, tot.clicks) }), h('td', { class: 'n', text: String(tot.visits) }), h('td', { class: 'n', text: String(tot.joins) }),
+        h('td', { class: 'n', text: String(tot.groups) }), h('td', { class: 'n', text: money(tot.card) }), h('td', { class: 'n', text: ads.length ? perOrDash(tot.spend, tot.groups) : '–' }))] : [])
+        : [h('tr', null, h('td', { colspan: 10, class: 'name', text: empty }))]));
   }
 
   function linkName(path, src) {

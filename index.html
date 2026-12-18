@@ -179,6 +179,18 @@ button:focus-visible, input:focus-visible {
 .field input::placeholder { color: #6f6f79; letter-spacing: normal; font-size: 15px; }
 .field input:focus { outline: none; }
 .hint { font: 500 12px/1.5 var(--body); color: var(--dimmer); margin-top: 10px; }
+
+/* How did you hear about us? (18 Dec 2026). One optional tap after the board is paid for, so it
+   never stands between a group and the board. The same answers as the phone registration. */
+.heard { border: 0; padding: 0; margin: 0; min-width: 0; }
+.heard legend { padding: 0; margin-bottom: 10px; font: 600 14px/1.4 var(--body); color: var(--paper); }
+.heard-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.heard-options button {
+  padding: 9px 13px; font: 500 14px/1.2 var(--body); color: var(--paper);
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+}
+.heard-options button:focus-visible { outline: 2px solid var(--brick-lit); outline-offset: 3px; }
+.heard-thanks { font: 500 14px/1.4 var(--body); color: var(--dim); margin: 0; }
 /* "See the games": a quiet link to groupdarts.com/games (moved from www.hawktivity.com/darts/games, 26 Nov 2026). It opens in a new tab so
    this page, and whatever it is waiting for, stays where it is. */
 .games-link { margin: 14px 0 0; text-align: center; font: 500 14px/1.4 var(--body); }
@@ -359,6 +371,22 @@ button:focus-visible, input:focus-visible {
           <div class="token-cap">Enter at the board</div>
         </div>
       </div>
+
+      <!-- Asked once per phone per sale, only on a fresh payment; unlock-session (action 'heard')
+           keeps it only for a code whose session is paid. Skipping it changes nothing. -->
+      <fieldset class="heard" id="done-heard" hidden>
+        <legend>How did you hear about us?</legend>
+        <div class="heard-options" id="done-heard-options">
+          <button type="button" data-heard="friend">A friend</button>
+          <button type="button" data-heard="staff">Pub staff</button>
+          <button type="button" data-heard="leaflet">Leaflet, poster or table card</button>
+          <button type="button" data-heard="social">Instagram, Facebook or TikTok</button>
+          <button type="button" data-heard="google">Google</button>
+          <button type="button" data-heard="saw_board">Just saw the board</button>
+          <button type="button" data-heard="played_before">I&rsquo;ve played before</button>
+        </div>
+      </fieldset>
+      <p class="heard-thanks" id="done-heard-thanks" hidden>Thanks, that helps us.</p>
 
       <p class="hint" id="done-hint">
         We&rsquo;ll nudge this phone ten minutes before the time runs out, in case
@@ -957,6 +985,32 @@ button:focus-visible, input:focus-visible {
    * it, and a guest landing back here from the card page, where the same screen has to say
    * "that just worked" rather than "somebody already did this".
    */
+  /**
+   * "How did you hear about us?" under a fresh payment (18 Dec 2026), so the growth page knows
+   * what brought in groups who never register a phone. Only on the phone that just paid, never
+   * for an extension (same group, same answer), and once per phone per code. A tap sends it and
+   * says thanks; nothing waits on it and a failure is not shown.
+   */
+  function heardKey() { return 'gd-heard:' + String(code || '').slice(-32) + ':' + (shareId || ''); }
+  function askHeard(data, ask) {
+    var box = el('done-heard');
+    var asked = false;
+    try { asked = !!window.localStorage.getItem(heardKey()); } catch (e) { /* private mode */ }
+    box.hidden = !ask || asked || !code;
+    el('done-heard-thanks').hidden = true;
+    if (box.hidden || box.dataset.wired) return;
+    box.dataset.wired = '1';
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-heard]'), function (b) {
+      b.addEventListener('click', function () {
+        try { window.localStorage.setItem(heardKey(), b.getAttribute('data-heard')); } catch (e) { /* fine */ }
+        box.hidden = true;
+        el('done-heard-thanks').hidden = false;
+        send({ action: 'heard', code: code, share: shareId || undefined, heard: b.getAttribute('data-heard') })
+          .catch(function () { /* the answer is a nice-to-have */ });
+      });
+    });
+  }
+
   function showPaid(data, justPaid) {
     var kind = kindOf(data);
     var byCard = data.paidVia === 'card';
@@ -1039,6 +1093,8 @@ button:focus-visible, input:focus-visible {
       el('done-by-label').textContent = 'The rest paid by';
       el('done-by').textContent = 'YOUR GROUP, BY CARD';
     }
+
+    askHeard(data, justPaid && kind !== 'ext' && returned === 0);
 
     if (!justPaid) {
       el('done-hint').textContent =

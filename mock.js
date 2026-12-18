@@ -450,8 +450,18 @@
     }, 410));
   }
 
+  // "How did you hear about us?" after paying (18 Dec 2026). Kept on window.heardAnswers so a
+  // check can see what the page sent.
+  window.heardAnswers = [];
+  function heard(request) {
+    window.heardAnswers.push(request);
+    return later(body({ ok: true }), 200);
+  }
+
   window.PAY_CONFIG.transport = function (request) {
-    return request.action === 'describe' ? withBoardName(describe(request)) : retiredUnlock(request);
+    return request.action === 'describe' ? withBoardName(describe(request))
+      : request.action === 'heard' ? heard(request)
+      : retiredUnlock(request);
   };
 
   window.PAY_CONFIG.checkoutTransport = checkout;

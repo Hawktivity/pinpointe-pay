@@ -142,7 +142,11 @@
   // "How did you hear about us?" (3 Dec 2026): most uploaded groups answer; under-18s never do.
   var HEARD = ['friend', 'friend', 'staff', 'leaflet', 'social', 'google', 'saw_board', 'saw_board', 'played_before'];
   rows.forEach(function (r) {
-    if (r.sessionId === 'SMOCKEVENT' || !r.uploaded || rnd() < 0.25) { r.heardFrom = null; return; }
+    if (r.sessionId === 'SMOCKEVENT') { r.heardFrom = null; return; }
+    // The pay page's answer (18 Dec 2026): about half the paying phones answer after paying.
+    var paid = (r.activations || []).some(function (a) { return a.paidVia === 'card'; });
+    r.payHeard = paid && rnd() < 0.5 ? pick(HEARD) : null;
+    if (!r.uploaded || rnd() < 0.25) { r.heardFrom = r.payHeard; r.paySaid = !!r.payHeard; return; }
     r.heardFrom = pick(HEARD);
     var first = r.people.filter(function (p) { return !p.under18; })[0];
     if (first) first.heardFrom = r.heardFrom;
@@ -159,10 +163,11 @@
       var st = pick(STAFF);
       r.source = { kind: 'staff', person: st[0], code: st[1], reversed: false, rewardMinor: 200, offMinor: Math.round(first.priceMinor * 0.25) };
     } else if (first && first.paidVia === 'card' && x < 0.26) r.source = { kind: 'leaflet', code: 'EPSOM', reversed: false, rewardMinor: 0, offMinor: Math.round(first.priceMinor * 0.25) };
-    else if (first && first.paidVia === 'card' && x < 0.36) r.source = { kind: 'queue', src: rnd() < 0.6 ? 'qr' : null };
+    else if (first && first.paidVia === 'card' && x < 0.36) r.source = { kind: 'queue', src: rnd() < 0.6 ? 'qr' : (Date.now() - new Date(r.startedAt).getTime() < 6 * 864e5 && rnd() < 0.7 ? 'meta-120210000000001' : null) };
     else if (r.heardFrom) r.source = { kind: 'heard', heardFrom: r.heardFrom };
     else r.source = { kind: 'unknown' };
-    r.heardVia = r.heardFrom ? (rnd() < 0.4 ? 'phone' : 'board') : null;
+    r.heardVia = r.paySaid ? 'pay' : r.heardFrom ? (rnd() < 0.4 ? 'phone' : 'board') : null;
+    delete r.paySaid;
     r.returning = r.uploaded ? rnd() < 0.15 : null;
   });
   // Gift vouchers (18 Dec 2026): bought on the gift page days before, played on the board as a
