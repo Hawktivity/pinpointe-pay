@@ -203,6 +203,17 @@ button:focus-visible, input:focus-visible {
    this page, and whatever it is waiting for, stays where it is. */
 .games-link { margin: 14px 0 0; text-align: center; font: 500 14px/1.4 var(--body); }
 .games-link a { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+/* Give a night out (19 Dec 2026): a gift voucher for this pub, under everything else once the
+   board is paid for by card. The same box as the phone sign-up's done screen. */
+.gift { background: var(--ink-2); border: 1px solid var(--line); border-left: 3px solid #d9a441;
+  border-radius: 4px; padding: 15px 16px; margin: 22px 0 0; }
+.gift h2 { font: 400 19px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--paper); margin: 0 0 6px; }
+.gift p { margin: 0 0 13px; color: var(--dim); font: 500 14px/1.45 var(--body); }
+.gift a.go { display: block; padding: 13px 16px; text-align: center; font: 400 17px/1 var(--display);
+  letter-spacing: .07em; text-transform: uppercase; text-decoration: none; color: #1a1206;
+  background: #d9a441; border-radius: 4px; }
+.gift a.go:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 
 /* ---- notices ---------------------------------------------------------- */
 .notice {
@@ -426,6 +437,14 @@ button:focus-visible, input:focus-visible {
       <div>
         <p class="games-link" id="done-rank" data-until="2027-01-04T00:00:00Z"><a href="https://groupdarts.com/championship?src=pay-unlocked" target="_blank" rel="noopener">See where you rank in the championship</a></p>
         <p class="games-link"><a href="https://groupdarts.com/games" target="_blank" rel="noopener">New to the games? See how each one works</a></p>
+      </div>
+
+      <!-- Give a night out (19 Dec 2026): a gift voucher for this board's pub. Only straight after
+           a card payment; see offerGift. -->
+      <div class="gift" id="done-gift" hidden>
+        <h2>Give a night out</h2>
+        <p id="done-gift-body">Know someone who&rsquo;d love this? Give their group a night here.</p>
+        <a class="go" id="done-gift-link" href="gift.html?src=paid-board" target="_blank" rel="noopener">Give a night out</a>
       </div>
     </div>
   </section>
@@ -1105,6 +1124,25 @@ button:focus-visible, input:focus-visible {
     });
   }
 
+  // --- give a night out (19 Dec 2026) ------------------------------------------------
+  // A gift voucher for this board's pub, under the paid screen, only straight after a card
+  // payment (not on a voucher or a re-scan). The pub comes from the code, read only after
+  // describe said yes (describe checked the signature against that pub's key); it only
+  // preselects the pub on the gift page, a link the guest could edit anyway.
+  function offerGift(show) {
+    var box = el('done-gift');
+    if (!show) { box.hidden = true; return; }
+    var claims = claimsOf(code);
+    var loc = claims && typeof claims.loc === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(claims.loc) ? claims.loc : '';
+    var now = new Date();
+    var christmas = now.getMonth() === 11 && now.getDate() <= 24;
+    el('done-gift-body').textContent = christmas
+      ? 'Still need a present? Give someone a night here for their whole group. We can email it at 8am on Christmas morning.'
+      : 'Know someone who\u2019d love this? Give their group a night here, emailed when you choose.';
+    el('done-gift-link').href = 'gift.html?src=paid-board' + (loc ? '&pub=' + encodeURIComponent(loc) : '');
+    box.hidden = false;
+  }
+
   function showPaid(data, justPaid) {
     var kind = kindOf(data);
     // The championship link goes once the championship is over.
@@ -1195,6 +1233,7 @@ button:focus-visible, input:focus-visible {
     }
 
     askHeard(data, justPaid && kind !== 'ext' && returned === 0);
+    offerGift(justPaid && byCard);
 
     if (!justPaid) {
       el('done-hint').textContent =
