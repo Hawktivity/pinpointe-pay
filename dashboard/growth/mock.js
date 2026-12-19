@@ -31,6 +31,7 @@
     // Results per ad (18 Dec 2026): visits tagged with one ad's id.
     if (i < 6) hits.push({ day: day(-i), path: '/', src: 'meta-120210000000001', hits: 6 + (i * 5) % 7 });
     if (i < 4) hits.push({ day: day(-i), path: '/gift', src: 'meta-120210000000002', hits: 3 + i });
+    if (i < 3) { hits.push({ day: day(-i), path: '/championship', src: 'pub-rising-sun', hits: 4 + i }); hits.push({ day: day(-i), path: '/championship', src: 'pay-unlocked', hits: 2 }); hits.push({ day: day(-i), path: '/championship', src: 'board-qr-x', hits: 1 }); }
   }
   var queue = [];
   for (var j = 12; j >= 0; j--) {
