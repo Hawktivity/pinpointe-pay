@@ -323,7 +323,7 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     <section class="panel">
       <div class="panel-head"><h2>Scans and tagged links</h2></div>
       <div class="scroll"><table class="t" id="links-table"></table></div>
-      <p class="note">groupdarts.com counts each scan of a printed QR (/qr/…) and each visit that arrives with ?src= (for example the Meta boost's link, ?src=meta), per day. A scan is not a group: compare with the Queue (table QR) row above.</p>
+      <p class="note">groupdarts.com counts each scan of a printed QR (/qr/…) and each visit that arrives with ?src= (for example the Meta boost's link, ?src=meta), per day. A scan is not a group: compare with the Queue (table QR) row above. Championship table links are clicked by people already playing, so they are listed here but left out of Looked us up.</p>
     </section>
 
     <section class="panel">
@@ -660,6 +660,9 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
     ((state.growth && state.growth.linkHits) || []).forEach(function (x) {
       if (!out.since || x.day < out.since) out.since = x.day;
       if ((startKey && x.day < startKey) || (endKey && x.day > endKey)) return;
+      // Championship table links (19 Dec 2026) come from people already playing, not people
+      // finding us: listed under "Scans and tagged links" but left out of Looked us up.
+      if (x.path.indexOf('/championship') === 0) return;
       if (x.path.indexOf('/qr/') === 0) out.scans += x.hits; else out.tagged += x.hits;
     });
     return out;
@@ -1222,7 +1225,17 @@ table.t tr.total td { border-top: 1px solid var(--line); border-bottom: 0; font-
         : [h('tr', null, h('td', { colspan: 11, class: 'name', text: empty }))]));
   }
 
+  // Where each championship link sits (19 Dec 2026), by its ?src= tag.
+  var CHAMP_SRC = {
+    'pub-rising-sun': 'Rising Sun pub page', 'pub-metropolis': 'Metropolis pub page',
+    'pay-unlocked': 'pay page, Unlocked', clips: 'clips page',
+    'board-tv': 'board, TV page', 'board-card': 'board, touchscreen card', 'board-endgame': 'board, end of game',
+    'email-champ': 'championship email', 'email-champ-final': 'final-week email'
+  };
   function linkName(path, src) {
+    if (path.indexOf('/championship') === 0) {
+      return 'Championship table' + (src ? ' · ' + (CHAMP_SRC[src] || 'src=' + src) : '');
+    }
     var m = path.match(/^\/qr\/(.+)$/);
     var base = m ? 'QR ' + m[1].replace(/-/g, ' ') : (path === '/' ? 'Home page' : path);
     return base + (src ? ' · src=' + src : '');
