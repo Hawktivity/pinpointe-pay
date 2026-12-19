@@ -188,6 +188,10 @@ button { font: inherit; color: inherit; }
 .dots { display: inline-flex; gap: .2rem; margin-left: .35rem; vertical-align: middle; }
 .dots i { width: .55rem; height: .55rem; border-radius: 50%; display: inline-block; }
 
+/* Smart Arrows Championship (19 Dec 2026): one quiet link under the night's leaderboard. */
+.rank-link { margin: .9rem 0 0; font-size: .92rem; }
+.rank-link a { color: var(--dim); text-underline-offset: 3px; }
+
 .review { margin-top: 2.6rem; text-align: center; background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem 1rem; }
 .review .display { font-size: 1.5rem; margin-bottom: .3rem; }
 
@@ -357,6 +361,9 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
       <h2>The leaderboard<small>Points for every place in every game, so last still scores.</small></h2>
       <ol id="leaderboard" class="board-list"></ol>
     </section>
+    <!-- The championship's live table (19 Dec 2026). ?src=clips is counted on the growth page's
+         "Scans and tagged links". Hidden once the championship is over (it ends Sun 3 Jan 2027). -->
+    <p class="rank-link hidden" id="rank-link" data-until="2027-01-04T00:00:00Z"><a href="https://groupdarts.com/championship?src=clips">See where you rank in the Smart Arrows Championship</a></p>
 
     <!-- Clips email plan (12 Dec 2026): a rematch code for this group, Give a game, and offers
          asked for here, never in an email. Only on a guest's own adult page: get-story sends no
@@ -883,6 +890,7 @@ footer { margin-top: 2.4rem; color: var(--dimmer); font-size: .8rem; text-align:
       ]));
     });
     $('lb-sec').classList.toggle('hidden', story.leaderboard.length < 2);
+    $('rank-link').classList.toggle('hidden', Date.now() >= Date.parse($('rank-link').getAttribute('data-until')));
 
     // Review
     $('review').classList.toggle('hidden', !story.reviewUrl);

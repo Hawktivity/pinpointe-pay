@@ -420,7 +420,13 @@ button:focus-visible, input:focus-visible {
         you want longer.
       </p>
 
-      <p class="games-link"><a href="https://groupdarts.com/games" target="_blank" rel="noopener">New to the games? See how each one works</a></p>
+      <!-- Smart Arrows Championship (19 Dec 2026): one short link to the live table, in a new tab so
+           the player keeps this screen. ?src=pay-unlocked is counted on the growth page's "Scans and
+           tagged links". Hidden once the championship is over (it ends Sun 3 Jan 2027). -->
+      <div>
+        <p class="games-link" id="done-rank" data-until="2027-01-04T00:00:00Z"><a href="https://groupdarts.com/championship?src=pay-unlocked" target="_blank" rel="noopener">See where you rank in the championship</a></p>
+        <p class="games-link"><a href="https://groupdarts.com/games" target="_blank" rel="noopener">New to the games? See how each one works</a></p>
+      </div>
     </div>
   </section>
 
@@ -1101,6 +1107,9 @@ button:focus-visible, input:focus-visible {
 
   function showPaid(data, justPaid) {
     var kind = kindOf(data);
+    // The championship link goes once the championship is over.
+    var rank = el('done-rank');
+    rank.hidden = Date.now() >= Date.parse(rank.getAttribute('data-until'));
     var byCard = data.paidVia === 'card';
     var byVoucher = data.paidVia === 'voucher';
 
