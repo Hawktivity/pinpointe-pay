@@ -58,8 +58,10 @@ group, up to 20 (26 Nov 2026; replaces the free 15's emailed codes). The board d
 counting and starts the free session itself; these pages only play their part:
 
 - `register.html`: in the venue's free hours (register-player's describe says `freeMinutes`),
-  the offers tick reads "Needed for your 5 free minutes" and a "+5 free minutes for your group
-  until 19:00 today" line shows (`register.html?mock&c=x&case=freeminutes`).
+  the form opens with "5 free minutes for your group until 19:00 today ... No tick, no free
+  minutes.", the offers box shows (unticked) before an email is typed, and an adult who leaves it
+  unticked is asked once (`register.html?mock&c=x&case=freeminutes`). register-player records the
+  box's words, so change both together. An under-18 sees none of it.
 - `story.html`: once the clips page has been on screen for two seconds it posts get-story's
   `confirm`, which confirms the guest's address and with it their offers consent; never on
   opening the link, which mail scanners do (`story.html?demo&confirmed` shows the note).
