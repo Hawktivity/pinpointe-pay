@@ -216,12 +216,26 @@ input:focus-visible {
 /* The offers opt-in, under the email it would use: quiet, and only once there is an email. */
 .tick.offers { padding-top: .7rem; }
 .tick.offers span { font-size: .9rem; font-weight: 400; text-transform: none; letter-spacing: normal; line-height: 1.4; color: var(--dim); }
-/* Free minutes (26 Nov 2026): in their hours the tick is what earns them, and says so. */
-.tick.offers.free { margin-top: .6rem; padding: .8rem; background: #17281c; border: 1px solid #2f7a3d; border-radius: 12px; }
+/* Free minutes (26 Nov 2026): in their hours the tick is what earns them, and says so. Since
+   30 Dec 2026 (Richard: "make it very clear they have to tick the offers box to get 10 min")
+   the box is there before any email is typed, right under the field, with a line that says what
+   is still missing. */
+.tick.offers.free { margin-top: .6rem; padding: .9rem .8rem; background: #17281c; border: 2px solid #8fe3a2; border-radius: 12px; }
+.tick.offers.free input { width: 1.9rem; height: 1.9rem; accent-color: var(--go); }
+.tick.offers.free.missing { border-color: #f0b050; }
 .tick.offers.free span { color: var(--paper); }
 .tick.offers.free b { color: #8fe3a2; font-weight: 600; }
-.free-note { display: flex; gap: .7rem; align-items: center; margin-top: .6rem; padding: .65rem .8rem; background: #1f5a2d; border-radius: 12px; font-size: .9rem; line-height: 1.35; }
-.free-note strong { font-family: var(--display); font-size: 1.6rem; font-weight: 400; line-height: 1; }
+.free-note { margin: .6rem 0 0; padding: .65rem .8rem; background: var(--ink-3); border-radius: 12px; font-size: .95rem; font-weight: 600; line-height: 1.35; }
+.free-note.missing { background: #4a3413; color: #ffdca3; }
+.free-note.done { background: #1f5a2d; }
+label .opt.free-need { color: #8fe3a2; }
+/* What the free minutes take, before the form starts. */
+.free-top { margin: 0 0 1.4rem; padding: .85rem .9rem; background: #1f5a2d; border-radius: 12px; font-size: .98rem; line-height: 1.4; }
+.free-top strong { display: block; font-family: var(--display); font-size: 1.35rem; font-weight: 400; line-height: 1.1; letter-spacing: .02em; text-transform: uppercase; margin-bottom: .3rem; }
+.free-top b { display: block; margin-top: .25rem; color: #ffdca3; font-weight: 600; }
+/* The consent's words again, on the card that asks about the tick. */
+.tick-words { margin-top: .9rem !important; padding: .75rem .8rem; background: #17281c; border: 1px solid #2f7a3d; border-radius: 10px; color: var(--paper) !important; font-size: .92rem !important; line-height: 1.4; }
+.tick-words b { color: #8fe3a2; font-weight: 600; }
 
 /* --- buttons ----------------------------------------------------------- */
 button {
@@ -509,6 +523,9 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       Somebody at the board taps you in to play.</p>
     <p class="games-link"><a href="https://groupdarts.com/games" target="_blank" rel="noopener">New to the games? See how each one works</a></p>
 
+    <!-- Free minutes, only in their hours, never to an under-18: see applyFreeMinutes. -->
+    <p class="free-top" id="free-top" hidden></p>
+
     <div id="form-notice-slot"></div>
 
     <!-- A private event's night, on a phone that signed up tonight: one tap for the next game. -->
@@ -625,7 +642,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
            promised to them. The offers box is a separate, unticked consent of its own -- never
            the social media box below, and never assumed. The board shows the same words. -->
       <div class="field" id="email-field">
-        <label for="email">Email <span class="opt">optional</span></label>
+        <label for="email">Email <span class="opt" id="email-opt">optional</span></label>
         <input id="email" name="email" type="email" autocomplete="email"
                inputmode="email" enterkeyhint="next" maxlength="120">
         <p class="hint" id="email-hint">Get your night by email: a summary of your session and
@@ -636,8 +653,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
             time.</span>
         </label>
         <!-- Free minutes, only in their hours: see applyFreeMinutes. -->
-        <p class="free-note" id="free-note" hidden><strong id="free-note-minutes">+5</strong>
-          <span id="free-note-text">free minutes for your group</span></p>
+        <p class="free-note" id="free-note" role="status" hidden></p>
       </div>
 
       <div class="field" id="mobile-field">
@@ -712,6 +728,22 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
       </div>
     </div>
 
+    <!-- "Tick the box for 10 free minutes?" (30 Dec 2026). Once per guest, in free hours, when an
+         adult typed an email and left the offers box unticked: the board's own card, in the same
+         words (FreeMinutes.TickHeading, TickBody). Nothing ticks the box but the guest's own tap,
+         with the consent's words in front of them; NO THANKS goes on with it as it was. -->
+    <div class="skip-check" id="tick-check" role="dialog" aria-modal="true" aria-labelledby="tick-check-h" hidden>
+      <div class="skip-card">
+        <h2 id="tick-check-h">Tick the box for free minutes?</h2>
+        <p id="tick-check-body"></p>
+        <p class="tick-words" id="tick-check-words"></p>
+        <div class="actions">
+          <button type="button" id="tick-check-yes">Yes, tick it</button>
+          <button type="button" class="no" id="tick-check-no">No thanks</button>
+        </div>
+      </div>
+    </div>
+
     <p class="privacy">
       Your name, and your photo if you add one, go to the board so people can see
       who's playing. We ask your date of birth so under-18s get a parent's consent.
@@ -732,6 +764,8 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     <h1 id="done-heading">You're on</h1>
     <p class="lede" id="done-body">Look up at the board &mdash; your name is on it. Someone at the
       board taps you in when you're ready to play.</p>
+    <!-- In free hours, to an adult: whether this sign-up earned them. See sayFreeDone. -->
+    <p class="free-note" id="free-done" hidden></p>
     <p class="games-link"><a href="https://groupdarts.com/games" target="_blank" rel="noopener">New to the games? See how each one works</a></p>
 
     <!-- Adults only, and only where this phone can save a passkey. -->
@@ -1109,13 +1143,32 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     });
   })();
 
-  /** The offers box appears once there is an email it could go to, and goes with it. */
+  /** The offers box appears once there is an email it could go to, and goes with it. While free
+      minutes are on it is there from the start: a box that only appeared once an email was typed
+      was missed by most guests (30 Dec 2026). An under-18 is never shown it. */
   function showOffers() {
     var hasEmail = !isMinor() && el('email').value.indexOf('@') > 0;
-    el('offers-field').hidden = !hasEmail;
-    if (!hasEmail) { el('offersConsent').checked = false; }
-    // The free-minutes line is for adults only: an under-18 earns nothing and is never asked.
-    if (freeMinutesOn) { el('free-note').hidden = isMinor(); }
+    var shown = freeMinutesOn ? !isMinor() : hasEmail;
+    el('offers-field').hidden = !shown;
+    if (!shown) { el('offersConsent').checked = false; }
+    if (freeMinutesOn) { showFreeNote(hasEmail); }
+  }
+
+  /** What is still missing for the free minutes, under the box. Adults only. */
+  function showFreeNote(hasEmail) {
+    var ticked = el('offersConsent').checked;
+    var missing = hasEmail && !ticked;
+    var note = el('free-note');
+    note.textContent = hasEmail && ticked
+      ? '✓ Both done. Next, start your free minutes on the touchscreen.'
+      : missing ? 'Now tick the box above. No tick, no free minutes.'
+      : ticked ? 'Ticked. Now add your email above.'
+      : 'Two things to do: add your email, then tick the box.';
+    note.classList.toggle('done', hasEmail && ticked);
+    note.classList.toggle('missing', missing);
+    el('offers-field').classList.toggle('missing', missing);
+    note.hidden = isMinor();
+    el('free-top').hidden = isMinor();
   }
 
   // --- free minutes (26 Nov 2026) ------------------------------------------------
@@ -1127,18 +1180,46 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     freeMinutesOn = true;
     freePerEmail = fm.perEmail;
     el('offers-field').classList.add('free');
-    var text = el('offers-text');
-    text.textContent = 'Yes, send me offers from GroupDarts. ';
-    var need = document.createElement('b');
-    need.textContent = 'Needed for your ' + fm.perEmail + ' free minutes.';
-    text.appendChild(need);
-    text.appendChild(document.createTextNode(' Unsubscribe any time. We never sell your email.'));
-    el('free-note-minutes').textContent = '+' + fm.perEmail;
-    el('free-note-text').textContent = freeNoteText(fm.until);
-    el('free-note').hidden = isMinor();
+    consentWords(el('offers-text'));
+    var opt = el('email-opt');
+    opt.textContent = 'needed for your ' + fm.perEmail + ' free minutes';
+    opt.classList.add('free-need');
+    // The box sits right under the field; the clips line goes below it.
+    el('email-field').appendChild(el('email-hint'));
+    var top = el('free-top');
+    var head = document.createElement('strong');
+    head.textContent = fm.perEmail + ' ' + freeNoteText(fm.until);
+    top.textContent = '';
+    top.appendChild(head);
+    top.appendChild(document.createTextNode('An adult has to add an email and tick the offers box.'));
+    var rule = document.createElement('b');
+    rule.textContent = 'No tick, no free minutes.';
+    top.appendChild(rule);
+    showOffers();
   }
 
-  // The words after "+10". Never "until midnight" (Richard, 3 Dec 2026; Johann's office test, 7 Dec:
+  // The consent's words, on the box and on the card that asks about it. register-player records
+  // this exact text with the tick: change both together.
+  function consentWords(into) {
+    into.textContent = 'Yes, send me offers from GroupDarts. ';
+    var need = document.createElement('b');
+    need.textContent = 'Needed for your ' + freePerEmail + ' free minutes.';
+    into.appendChild(need);
+    into.appendChild(document.createTextNode(' Unsubscribe any time. We never sell your email.'));
+  }
+
+  /** The done screen's line, in free hours, to an adult: did this sign-up earn them? */
+  function sayFreeDone(adult, ticked) {
+    var line = el('free-done');
+    line.hidden = !(freeMinutesOn && adult);
+    line.classList.toggle('done', ticked);
+    line.classList.toggle('missing', !ticked);
+    line.textContent = ticked
+      ? '✓ Your email and tick are in. Next, start your ' + freePerEmail + ' free minutes on the touchscreen. One free go per email, ever.'
+      : 'No free minutes from this sign-up: they need an email and the offers tick. Another adult in your group can still earn them.';
+  }
+
+  // The words after "10". Never "until midnight" (Richard, 3 Dec 2026; Johann's office test, 7 Dec:
   // the pubs close at 23:00): no end time when free minutes run to the end of the day, as on the
   // board. An earlier end is still said: "until 19:00 today".
   function freeNoteText(until) {
@@ -1192,6 +1273,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
   el('dateOfBirth').addEventListener('blur', checkBirthDate);
 
   el('email').addEventListener('input', showOffers);
+  el('offersConsent').addEventListener('change', showOffers);
 
   var picker = el('dateOfBirthPicker');
   picker.max = isoToday();
@@ -1313,6 +1395,38 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     if (e.key === 'Escape') { closeSkipCheck(); el('email').focus(); }
   });
 
+  // --- "Tick the box for 10 free minutes?" --------------------------------------
+  // Once per guest: an email is in, free minutes are on, and the offers box is unticked.
+  var tickCheckAsked = false;
+
+  function asksToTick() {
+    return freeMinutesOn && !tickCheckAsked && !isMinor()
+      && el('email').value.trim() !== '' && !el('offersConsent').checked;
+  }
+
+  function openTickCheck(firstName) {
+    tickCheckAsked = true;
+    el('tick-check-h').textContent = 'Tick the box for ' + freePerEmail + ' free minutes?';
+    el('tick-check-body').textContent = firstName +
+      '’s email is in, but free minutes only count with this box ticked.';
+    consentWords(el('tick-check-words'));
+    el('tick-check').hidden = false;
+    el('tick-check-yes').focus();
+  }
+
+  function answerTickCheck(tick) {
+    el('tick-check').hidden = true;
+    if (tick) { el('offersConsent').checked = true; showOffers(); }
+    if (el('form').requestSubmit) { el('form').requestSubmit(); } else { el('submit').click(); }
+  }
+
+  el('tick-check-yes').addEventListener('click', function () { answerTickCheck(true); });
+  el('tick-check-no').addEventListener('click', function () { answerTickCheck(false); });
+  // Escape goes back to the form, nothing ticked and nothing sent.
+  el('tick-check').addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { el('tick-check').hidden = true; el('offersConsent').focus(); }
+  });
+
   // --- submit ---------------------------------------------------------------
   el('form').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1351,6 +1465,10 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
     // question and then meets a missing name.
     if (asksBeforeSkipping()) {
       openSkipCheck();
+      return;
+    }
+    if (asksToTick()) {
+      openTickCheck(firstName);
       return;
     }
 
@@ -1401,6 +1519,7 @@ input.code { letter-spacing: .3em; font-size: 1.3rem; text-align: center; }
         // An adult by the date of birth (the endpoint and this page agree), or by the
         // "I'm 18 or over" tick at a private event. Never an under-18.
         offerGift(data.underEighteen !== true && !isMinor() && (eventMode ? true : isAdult()));
+        sayFreeDone(data.underEighteen !== true && !isMinor(), details.offersConsent === true);
         // The form is gone, so a second submit is impossible; Remember me and Forget me
         // share this flag and would otherwise never respond.
         busy = false;

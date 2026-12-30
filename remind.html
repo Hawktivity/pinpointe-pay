@@ -79,32 +79,32 @@ button.go:disabled { opacity: .55; }
   <!-- Confirm -->
   <section id="confirm" class="hidden">
     <h1>Your free go is saved</h1>
-    <p class="lede" id="confirm-lede">Sign up on the board with this email address and your free minutes are yours. No code, nothing to print.</p>
+    <p class="lede" id="confirm-lede">Sign up on the board with this email address and tick the offers box, and your free minutes are yours. No tick, no free minutes.</p>
     <div id="confirm-done" class="done hidden" role="status">
       <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="11" fill="#2f7a3d"></circle><path d="M6 11.5l3.2 3.2L16 8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
       <span><b>Email confirmed.</b> You&rsquo;re on our offers list. Unsubscribe any time from the link in our emails.</span>
     </div>
-    <p id="confirm-off" class="lede hidden">You unsubscribed, so no offers. Your free go is still waiting at the board.</p>
+    <p id="confirm-off" class="lede hidden">You unsubscribed, so no offers. Your free go is still saved. To play it, tick the offers box when you sign up on the board.</p>
     <p class="lede"><b>Rubbish at darts? Perfect.</b></p>
-    <p class="small">Don&rsquo;t want offers? <a id="to-stop" href="#">Unsubscribe</a>. Your free minutes don&rsquo;t depend on it. We never sell your email.</p>
+    <p class="small">Don&rsquo;t want offers? <a id="to-stop" href="#">Unsubscribe</a>. We never sell your email.</p>
   </section>
 
   <!-- Unsubscribe -->
   <section id="stop" class="hidden">
     <h1>Unsubscribe?</h1>
-    <p class="lede">We&rsquo;ll take this address off our offers list. Your free go stays: just sign up on the board.</p>
+    <p class="lede">We&rsquo;ll take this address off our offers list. Your free go stays saved, but signing up for it on the board takes an email and the offers tick.</p>
     <button class="go" id="stop-go" type="button">Unsubscribe me</button>
     <p id="stop-error" class="error hidden" role="alert"></p>
   </section>
   <section id="stopped" class="hidden">
     <h1>Done</h1>
-    <p class="lede">No more offers from us. Your free go is still waiting at the board, if you fancy it.</p>
+    <p class="lede">No more offers from us. Your free go is still saved. To play it, sign up on the board with your email and the offers box ticked.</p>
   </section>
 
   <!-- A link that doesn't work -->
   <section id="broken" class="hidden">
     <h1>This link doesn&rsquo;t work</h1>
-    <p class="lede">It may be out of date. Your free go doesn&rsquo;t depend on it: just sign up on the board with your email.</p>
+    <p class="lede">It may be out of date. Your free go doesn&rsquo;t depend on it: just sign up on the board with your email and tick the offers box.</p>
   </section>
 </div>
 
@@ -172,7 +172,7 @@ button.go:disabled { opacity: .55; }
       if (r && r.ok) {
         if (r.venue && r.minutes) {
           $('confirm-lede').textContent = 'Your ' + r.minutes + ' free minutes are waiting at ' + r.venue +
-            '. Sign up on the board with this email address and they’re yours. No code, nothing to print.';
+            '. Sign up on the board with this email address and tick the offers box, and they’re yours. No tick, no free minutes.';
         }
         $('confirm-done').classList.remove('hidden');
       } else if (r && r.error === 'unsubscribed') {
